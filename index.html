@@ -11,7 +11,7 @@
   <script type="module">
     import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@0.85.1/build/stlite.js";
 
-    const V = "2";
+    const V = "3";
 
     mount(
       {
@@ -22,9 +22,9 @@
           "views/json2xlsx.py": { url: `./views/json2xlsx.py?v=${V}` },
           "views/dividir_xlsx.py": { url: `./views/dividir_xlsx.py?v=${V}` },
           "views/unir_xlsx.py": { url: `./views/unir_xlsx.py?v=${V}` },
-          "views/scraping_x.py": { url: "./views/scraping_x.py" },
-          "views/scraping_x_chrome.py": { url: "./views/scraping_x_chrome.py" },
-          "tweets_utils.py": { url: "./tweets_utils.py" },
+          "views/scraping_x.py": { url: `./views/scraping_x.py?v=${V}` },
+          "views/scraping_x_chrome.py": { url: `./views/scraping_x_chrome.py?v=${V}` },
+          "tweets_utils.py": { url: `./tweets_utils.py?v=${V}` },
         },
       },
       document.getElementById("root"),
