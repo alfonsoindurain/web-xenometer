@@ -11,15 +11,17 @@
   <script type="module">
     import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@0.85.1/build/stlite.js";
 
+    const V = "2";
+
     mount(
       {
         requirements: ["pandas", "openpyxl", "ndjson"],
         entrypoint: "app.py",
         files: {
-          "app.py": { url: "./app.py" },
-          "views/json2xlsx.py": { url: "./views/json2xlsx.py" },
-          "views/unir_xlsx.py": { url: "./views/unir_xlsx.py" },
-          "views/dividir_xlsx.py": { url: "./views/dividir_xlsx.py" },
+          "app.py": { url: "./app.py?v=${V}" },
+          "views/json2xlsx.py": { url: "./views/json2xlsx.py?v=${V}" },
+          "views/dividir_xlsx.py": { url: "./views/dividir_xlsx.py?v=${V}" },
+          "views/unir_xlsx.py": { url: "./views/unir_xlsx.py?v=${V}" },
         },
       },
       document.getElementById("root"),
