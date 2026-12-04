@@ -8,7 +8,8 @@ st.set_page_config(
 
 pages = [
     st.Page("views/json2xlsx.py", title="JSON2XLSX", icon="🐦", default=True),
-    st.Page("views/unir_xlsx.py", title="Unir XLSX", icon="🧩"),
+    st.Page("views/unicer_xlsx.py", title="Unicer XLSX", icon="🧩"),
+    st.Page("views/dividir_xlsx.py", title="Dividir XLSX", icon="✂️"),
 ]
 
 try:
