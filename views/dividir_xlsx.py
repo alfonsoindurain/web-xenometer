@@ -67,10 +67,8 @@ if uploaded_file:
     )
     round_ = col2.number_input("Ronda", min_value=1, value=1, step=1)
 
-    shuffle = st.checkbox("Mezclar las filas antes de dividir (aleatorio)", value=False)
-    seed = None
-    if shuffle:
-        seed = st.number_input("Semilla (para poder repetir el reparto)", value=42, step=1)
+    shuffle = st.checkbox("Mezclar las filas antes de dividir (aleatorio)", value=True)
+    seed = 42
 
     if st.button("Dividir", type="primary"):
 
