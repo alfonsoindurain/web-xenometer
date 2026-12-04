@@ -1,0 +1,10 @@
+# Para ejecutar en local (streamlit run app.py)
+streamlit
+pandas
+openpyxl
+ndjson
+# Scraping con Firefox (página "Scraping X")
+selenium
+webdriver-manager
+# Scraping con Chrome (página "Scraping X (Chrome)")
+playwright

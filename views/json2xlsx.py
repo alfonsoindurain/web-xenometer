@@ -1,49 +1,9 @@
-from datetime import datetime
-import pandas as pd
-import ndjson
-import streamlit as st
 import io
 
+import ndjson
+import streamlit as st
 
-def tweets2info(tweets: list):
-    info = []
-
-    for tweet in tweets:
-        tweet_id = tweet['item_id']
-
-        date1 = tweet['data']['legacy']['created_at']
-        date = date1[4:10] + ',' + date1[25:]
-
-        name = tweet['data']['core']['user_results']['result']['core']['screen_name']
-        msg = tweet['data']['legacy']['full_text']
-
-        url = 'https://x.com/' + name + '/status/' + str(tweet_id)
-
-        extended_entities_root = tweet['data']['legacy'].get('extended_entities')
-        extended_entities = []
-
-        if extended_entities_root is not None:
-            for media in extended_entities_root['media']:
-                extended_entities.append(media['type'])
-
-        timestamp = tweet['timestamp_collected'] / 1000
-        date_collected = datetime.fromtimestamp(timestamp)
-        date_collected = date_collected.strftime("%b %d, %Y")
-
-        location = tweet['data']['core']['user_results']['result']['location']['location']
-
-        info.append([
-            tweet_id,
-            date,
-            date_collected,
-            name,
-            location,
-            url,
-            msg,
-            extended_entities
-        ])
-
-    return info
+from tweets_utils import tweets_to_dataframe
 
 
 def process_files(uploaded_files):
@@ -56,22 +16,7 @@ def process_files(uploaded_files):
         file_tweets = ndjson.load(io.StringIO(content))
         tweets.extend(file_tweets)
 
-    info = tweets2info(tweets)
-
-    columns = [
-        "Tweet_Id",
-        "Date",
-        "Date_collected",
-        "User",
-        "Location",
-        "URL",
-        "Text",
-        "Extended_Entities"
-    ]
-
-    df = pd.DataFrame(info, columns=columns)
-
-    return df
+    return tweets_to_dataframe(tweets)
 
 
 st.title("🐦 Tweet Data Processor")
