@@ -34,7 +34,8 @@ st.title("✂️ Dividir XLSX")
 
 st.write(
     "Sube un Excel generado con JSON2XLSX y elige en cuántos ficheros "
-    "quieres dividirlo. Ninguna fila aparece en más de un fichero."
+    "quieres dividirlo (uno por equipo) y la ronda. Ninguna fila aparece en más de un fichero. "
+    "Los ficheros se llamarán `T<equipo>_R<ronda>_.xlsx`."
 )
 
 st.divider()
@@ -56,13 +57,15 @@ if uploaded_file:
         st.warning("El fichero no contiene filas.")
         st.stop()
 
-    n_parts = st.number_input(
-        "Número de ficheros",
+    col1, col2 = st.columns(2)
+    n_parts = col1.number_input(
+        "Número de equipos (ficheros)",
         min_value=1,
         max_value=n_rows,
         value=min(2, n_rows),
         step=1
     )
+    round_ = col2.number_input("Ronda", min_value=1, value=1, step=1)
 
     shuffle = st.checkbox("Mezclar las filas antes de dividir (aleatorio)", value=False)
     seed = None
@@ -75,6 +78,7 @@ if uploaded_file:
             with st.spinner("Dividiendo..."):
 
                 n_parts = int(n_parts)
+                round_ = int(round_)
                 parts = split_dataframe(df, n_parts, shuffle, seed)
 
                 stem = uploaded_file.name.rsplit(".", 1)[0]
@@ -83,7 +87,7 @@ if uploaded_file:
 
                 with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
                     for i, part in enumerate(parts, start=1):
-                        name = f"{stem}_parte_{i}_de_{n_parts}.xlsx"
+                        name = f"T{i}_R{round_}_.xlsx"
                         zf.writestr(name, to_xlsx_bytes(part))
                         summary.append({"Fichero": name, "Filas": len(part)})
 
