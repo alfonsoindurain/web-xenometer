@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Tweet Data Processor</title>
+  <title>Herramientas de tweets</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@0.85.1/build/stlite.css" />
 </head>
 <body>
@@ -17,6 +17,8 @@
         entrypoint: "app.py",
         files: {
           "app.py": { url: "./app.py" },
+          "views/json2xlsx.py": { url: "./views/json2xlsx.py" },
+          "views/unir_xlsx.py": { url: "./views/unir_xlsx.py" },
         },
       },
       document.getElementById("root"),
