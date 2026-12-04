@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tweet Data Processor</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1a1a; --muted:#666; --line:#ddd; --accent:#1d9bf0; --ok:#0a7d33; --err:#b00020; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#15181c; --fg:#e8e8e8; --muted:#9aa; --line:#333a42; --ok:#4cd07d; --err:#ff6b81; }
+  }
+  body { font-family: system-ui, sans-serif; background:var(--bg); color:var(--fg); max-width:820px; margin:2rem auto; padding:0 1rem; }
+  hr { border:0; border-top:1px solid var(--line); margin:1.5rem 0; }
+  .drop { border:2px dashed var(--line); border-radius:10px; padding:2rem; text-align:center; cursor:pointer; }
+  .drop.over { border-color:var(--accent); }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:.6rem 1.2rem; font-size:1rem; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  .ok { color:var(--ok); } .err { color:var(--err); } .muted { color:var(--muted); font-size:.9rem; }
+  .wrap { overflow-x:auto; }
+  table { border-collapse:collapse; font-size:.85rem; width:100%; }
+  th, td { border:1px solid var(--line); padding:.3rem .5rem; text-align:left; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+</style>
+</head>
+<body>
+<h1>🐦 Tweet Data Processor</h1>
+<p>Sube tus ficheros NDJSON de Zeeschuimer para convertirlos en un Excel.
+<span class="muted">Todo se procesa en tu navegador: los datos no salen de tu equipo.</span></p>
+<hr>
+
+<div class="drop" id="drop">Arrastra aquí los ficheros .ndjson / .json o haz clic para elegirlos</div>
+<input type="file" id="file" accept=".ndjson,.json" multiple hidden>
+<p id="status" class="muted">Sube al menos un fichero NDJSON.</p>
+<button id="go" disabled>Generar Excel</button>
+<div id="result"></div>
+
+<script src="xlsx.full.min.js"></script>
+<script>
+const COLUMNS = ["Tweet_Id","Date","Date_collected","User","Location","URL","Text","Extended_Entities"];
+let files = [];
+
+const $ = id => document.getElementById(id);
+const drop = $('drop'), input = $('file'), go = $('go'), status = $('status'), result = $('result');
+
+drop.onclick = () => input.click();
+input.onchange = () => setFiles([...input.files]);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); setFiles([...e.dataTransfer.files]); };
+
+function setFiles(list) {
+  files = list;
+  go.disabled = files.length === 0;
+  status.className = files.length ? 'ok' : 'muted';
+  status.textContent = files.length ? `${files.length} fichero(s) cargado(s).` : 'Sube al menos un fichero NDJSON.';
+  result.innerHTML = '';
+}
+
+function formatShortDate(d) {
+  return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+}
+
+function tweetToRow(t) {
+  const id = String(t.item_id);
+  const legacy = t.data.legacy;
+  const created = legacy.created_at;                       // "Wed Oct 10 20:19:24 +0000 2018"
+  const date = created.slice(4, 10) + ',' + created.slice(25); // "Oct 10, 2018"
+  const user = t.data.core.user_results.result;
+  const name = user.core.screen_name;
+  const types = (legacy.extended_entities?.media ?? []).map(m => m.type);
+  const collected = formatShortDate(new Date(t.timestamp_collected));
+  const location = user.location?.location ?? '';
+  return [id, date, collected, name, location, `https://x.com/${name}/status/${id}`, legacy.full_text, types.join(', ')];
+}
+
+async function processFiles(fileList) {
+  const rows = [];
+  let skipped = 0;
+  for (const f of fileList) {
+    let text = await f.text();
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);   // utf-8-sig
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      try { rows.push(tweetToRow(JSON.parse(line))); }
+      catch { skipped++; }
+    }
+  }
+  return { rows, skipped };
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+go.onclick = async () => {
+  go.disabled = true;
+  result.innerHTML = '<p class="muted">Procesando tweets…</p>';
+  try {
+    const { rows, skipped } = await processFiles(files);
+
+    const ws = XLSX.utils.aoa_to_sheet([COLUMNS, ...rows]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    const url = URL.createObjectURL(new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+
+    const preview = rows.slice(0, 10);
+    result.innerHTML = `
+      <p class="ok">Se procesaron ${rows.length} tweets.${skipped ? ` <span class="err">${skipped} línea(s) omitidas por formato inesperado.</span>` : ''}</p>
+      <h3>Vista previa</h3>
+      <div class="wrap"><table>
+        <tr>${COLUMNS.map(c => `<th>${c}</th>`).join('')}</tr>
+        ${preview.map(r => `<tr>${r.map(v => `<td title="${esc(v)}">${esc(v)}</td>`).join('')}</tr>`).join('')}
+      </table></div>
+      <p><a href="${url}" download="tweets_info.xlsx"><button type="button">Descargar Excel</button></a></p>`;
+  } catch (e) {
+    result.innerHTML = `<p class="err">Ocurrió un error: ${esc(e.message)}</p>`;
+  } finally {
+    go.disabled = false;
+  }
+};
+</script>
+</body>
+</html>
