@@ -16,7 +16,8 @@ if sys.platform == "emscripten":  # Pyodide / stlite (GitHub Pages)
     st.warning(
         "Esta herramienta controla un Chrome real con Playwright, así que **no puede "
         "ejecutarse en la versión web**. Descarga el proyecto y ejecuta "
-        "`streamlit run app.py` en tu PC para usarla. https://github.com/alfonsoindurain/web-xenometer"
+        "`streamlit run app.py` en tu PC para usarla.\n\n"
+        "👉 [Repositorio en GitHub](https://github.com/alfonsoindurain/web-xenometer)"
     )
     st.stop()
 
