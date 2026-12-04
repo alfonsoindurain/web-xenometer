@@ -10,7 +10,6 @@ pages = [
     st.Page("views/json2xlsx.py", title="JSON2XLSX", icon="🐦", default=True),
     st.Page("views/dividir_xlsx.py", title="Dividir XLSX", icon="✂️"),
     st.Page("views/unir_xlsx.py", title="Unir XLSX", icon="🧩"),
-    st.Page("views/scraping_x.py", title="Scraping X", icon="🔎"),
     st.Page("views/scraping_x_chrome.py", title="Scraping X (Chrome)", icon="🌐"),
 ]
 
