@@ -89,7 +89,7 @@ if queries:
     st.caption("Consultas que se lanzarán:")
     st.code("\n".join(queries), language=None)
 
-target = st.number_input("Tweets objetivo por búsqueda", min_value=1, value=50, step=10)
+target = st.number_input("Tweets objetivo por búsqueda", min_value=1, value=20, step=10)
 make_excel = st.checkbox("Generar también el Excel al terminar", value=True)
 
 # --- Ajustes avanzados -------------------------------------------------------
