@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,8 +17,7 @@ if sys.platform == "emscripten":  # Pyodide / stlite (GitHub Pages)
     st.warning(
         "Esta herramienta controla un Chrome real con Playwright, así que **no puede "
         "ejecutarse en la versión web**. Descarga el proyecto y ejecuta "
-        "`streamlit run app.py` en tu PC para usarla.\n\n"
-        "👉 [Repositorio en GitHub](https://github.com/alfonsoindurain/web-xenometer)"
+        "`streamlit run app.py` en tu PC para usarla."
     )
     st.stop()
 
@@ -53,8 +53,9 @@ st.write(
     "compatible con **JSON2XLSX**. Opcionalmente genera también el Excel."
 )
 st.info(
-    "La primera vez se abrirá Chrome y tendrás que **iniciar sesión en X a mano**; "
-    "la sesión se guarda en un perfil propio del scraper. No cierres la ventana mientras corre."
+    "**Primera vez:** pulsa «Abrir Chrome para iniciar sesión», entra en X con la cuenta "
+    "de test en esa ventana (un Chrome normal, sin automatizar), ciérralo del todo y "
+    "después lanza el scraping. El scraper solo reutiliza esa sesión; nunca inicia sesión él."
 )
 
 st.divider()
@@ -109,6 +110,43 @@ with st.expander("Ajustes del navegador y del ritmo"):
     delay_min = c1.number_input("Pausa mínima entre scrolls (s)", min_value=0.5, value=1.5, step=0.5)
     delay_max = c2.number_input("Pausa máxima entre scrolls (s)", min_value=0.5, value=3.5, step=0.5)
     scroll_step = c3.number_input("Píxeles por scroll", min_value=100, value=600, step=100)
+
+
+
+def find_chrome():
+    candidates = [
+        os.path.join(os.environ.get("PROGRAMFILES", r"C:\Program Files"), "Google", "Chrome", "Application", "chrome.exe"),
+        os.path.join(os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)"), "Google", "Chrome", "Application", "chrome.exe"),
+        os.path.join(os.environ.get("LOCALAPPDATA", ""), "Google", "Chrome", "Application", "chrome.exe"),
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/usr/bin/google-chrome",
+        "/usr/bin/google-chrome-stable",
+    ]
+    for c in candidates:
+        if c and Path(c).exists():
+            return c
+    return shutil.which("chrome") or shutil.which("google-chrome")
+
+
+if browser_label.startswith("Chrome"):
+    if st.button("Abrir Chrome para iniciar sesión"):
+        chrome_path = find_chrome()
+        if not chrome_path:
+            st.error("No se encontró Chrome en las rutas habituales.")
+        else:
+            subprocess.Popen([
+                chrome_path,
+                f"--user-data-dir={profile_dir}",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "https://x.com/login",
+            ])
+            st.info(
+                "Chrome abierto con el perfil del scraper. Inicia sesión, **cierra todas las "
+                "ventanas de ese Chrome** y entonces pulsa «Iniciar scraping»."
+            )
+else:
+    st.caption("El botón de inicio de sesión solo está disponible con «Chrome instalado en el equipo».")
 
 # --- Ejecución ---------------------------------------------------------------
 missing = []

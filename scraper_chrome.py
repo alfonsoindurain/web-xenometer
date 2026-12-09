@@ -30,7 +30,6 @@ class ScrapeConfig:
     scroll_delay_max: float = 3.5
     post_scroll_delay: float = 1.5
     max_stuck_rounds: int = 5
-    login_timeout: int = 300         # segundos para iniciar sesión a mano
     headless: bool = False
 
 
@@ -105,6 +104,8 @@ def open_context(playwright, cfg: ScrapeConfig):
 
 
 def ensure_logged_in(page, cfg: ScrapeConfig, log):
+    """Comprueba que el perfil ya tiene sesión. NO se inicia sesión aquí:
+    el login se hace antes, en un Chrome normal (botón de la página)."""
     from playwright.sync_api import TimeoutError as PWTimeout
 
     logged_selector = '[data-testid="AppTabBar_Home_Link"], [data-testid="SideNav_NewTweet_Button"]'
@@ -112,18 +113,13 @@ def ensure_logged_in(page, cfg: ScrapeConfig, log):
     page.goto("https://x.com/home", wait_until="domcontentloaded", timeout=60000)
     try:
         page.wait_for_selector(logged_selector, timeout=15000)
-        log("Sesión de X detectada.")
-        return
     except PWTimeout:
-        pass
-
-    log(f"No hay sesión iniciada. Inicia sesión en la ventana de Chrome "
-        f"(tienes {cfg.login_timeout} s)...")
-    try:
-        page.wait_for_selector(logged_selector, timeout=cfg.login_timeout * 1000)
-    except PWTimeout:
-        raise RuntimeError("No se detectó el inicio de sesión a tiempo.")
-    log("Sesión iniciada correctamente.")
+        raise RuntimeError(
+            "El perfil no tiene la sesión de X iniciada (o X pide verificación). "
+            "Usa el botón 'Abrir Chrome para iniciar sesión' de la página, entra con la "
+            "cuenta, cierra Chrome y vuelve a lanzar el scraping."
+        )
+    log("Sesión de X detectada.")
 
 
 def scroll_until_target(page, captured, state, cfg: ScrapeConfig, log):
