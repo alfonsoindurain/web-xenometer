@@ -26,6 +26,20 @@ def split_dataframe(df, n_parts, shuffle=False, seed=None):
 
 def to_xlsx_bytes(df):
     output = io.BytesIO()
+    second_header = {
+        "Número de Identificación":"Tweet Number",
+        "Contenido del Tweet":"Tweet Content",
+        "Contenido Completo":"Full Content (incl. hashtags, etc)",
+        "Usuario":"Profile",
+        "Relacionado al extranjero?":"Foreigner Related?",
+        "Clasificación":"Rating",
+        "Razonamiento":"Reason", 
+        "Nivel de Seguridad":"Confidence", 
+        "Incluye visuales? (fotos, videos, GIFs...)": "Additional visual media? (ie photos, videos, GIF...)", 
+        "Comentarios":"Comments"
+    }
+
+    df = pd.concat([pd.DataFrame([second_header]), df], ignore_index=True)
     df.to_excel(output, index=False)
     return output.getvalue()
 
@@ -45,7 +59,16 @@ uploaded_file = st.file_uploader("Sube el fichero XLSX", type=["xlsx"])
 if uploaded_file:
 
     try:
-        df = pd.read_excel(uploaded_file)
+        df_original = pd.read_excel(uploaded_file)
+        df = df_original[["Tweet_Id", "Text", "URL","User"]]
+        df = df.rename(columns={"Tweet_Id":"Número de Identificación", "Text":"Contenido del Tweet", "URL":"Contenido Completo","User":"Usuario"})
+        df["Relacionado al extranjero?"] = ""
+        df["Clasificación"] = ""
+        df["Razonamiento"] = ""
+        df["Nivel de Seguridad"] = ""
+        df["Incluye visuales? (fotos, videos, GIFs...)"] = ""
+        df["Comentarios"] = ""       
+
     except Exception as e:
         st.error(f"No se pudo leer el fichero: {e}")
         st.stop()

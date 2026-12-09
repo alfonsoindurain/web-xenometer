@@ -4,8 +4,8 @@ import re
 import pandas as pd
 import streamlit as st
 
-ID_COL = 'Número de Indentificación'
-TEXT_COL = 'Contenido del Tweet '
+ID_COL = 'Número de Identificación'
+TEXT_COL = 'Contenido del Tweet'
 
 
 def merge_excel_files(files, team, round_, drop_header_row=True):
@@ -29,9 +29,9 @@ def merge_excel_files(files, team, round_, drop_header_row=True):
 
         df.rename(columns={
             'Relacionado al extranjero?': f'{name} Relevante',
-            'Clasificación ': f'{name} Clasificación',
-            'Razonamiento ': f'{name} Razonamiento',
-            'Nivel de Seguridad ': f'{name} Confianza',
+            'Clasificación': f'{name} Clasificación',
+            'Razonamiento': f'{name} Razonamiento',
+            'Nivel de Seguridad': f'{name} Confianza',
             'Comentarios': f'{name} Comentarios'
         }, inplace=True)
 
