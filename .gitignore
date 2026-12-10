@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Configuración personal del scraping (perfil de Firefox, UUID...)
+scraper_config.json
+__pycache__/
+
+# Datos capturados: nunca deben acabar en el repo de la web
+*.ndjson

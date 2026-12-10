@@ -4,8 +4,10 @@ import re
 import pandas as pd
 import streamlit as st
 
-ID_COL = 'Número de Identificación'
-TEXT_COL = 'Contenido del Tweet'
+import github_storage as gh
+
+ID_COL = 'Número de Indentificación'
+TEXT_COL = 'Contenido del Tweet '
 
 
 def merge_excel_files(files, team, round_, drop_header_row=True):
@@ -29,9 +31,9 @@ def merge_excel_files(files, team, round_, drop_header_row=True):
 
         df.rename(columns={
             'Relacionado al extranjero?': f'{name} Relevante',
-            'Clasificación': f'{name} Clasificación',
-            'Razonamiento': f'{name} Razonamiento',
-            'Nivel de Seguridad': f'{name} Confianza',
+            'Clasificación ': f'{name} Clasificación',
+            'Razonamiento ': f'{name} Razonamiento',
+            'Nivel de Seguridad ': f'{name} Confianza',
             'Comentarios': f'{name} Comentarios'
         }, inplace=True)
 
@@ -57,6 +59,17 @@ def merge_excel_files(files, team, round_, drop_header_row=True):
     return merged_df, [f.name for f in selected], names
 
 
+def build_storage_items(uploaded_files, used_files, team, round_, merged_bytes):
+    """Qué se guarda en GitHub (rutas relativas a la carpeta indicada en la web):
+    originales/T<equipo>/<fichero>.xlsx  y  unidos/T<equipo>/<fichero unido>.xlsx"""
+    items = [
+        (f"originales/T{team}/{f.name}", f.getvalue())
+        for f in uploaded_files if f.name in used_files
+    ]
+    items.append((f"unidos/T{team}/T{team}_R{round_} merged_output.xlsx", merged_bytes))
+    return items
+
+
 st.title("🧩 Unicer XLSX")
 
 st.write(
@@ -78,11 +91,21 @@ uploaded_files = st.file_uploader(
     accept_multiple_files=True
 )
 
+gh_settings = gh.settings_ui({}, key_prefix="etiquetados", default_folder="etiquetados")
+
 if uploaded_files:
 
     st.success(f"{len(uploaded_files)} file(s) uploaded.")
 
     if st.button("Unir Excel", type="primary"):
+
+        # Comprobar GitHub ANTES de procesar: token válido y repo privado
+        try:
+            with st.spinner("Comprobando GitHub..."):
+                gh.preflight(gh_settings)
+        except Exception as e:
+            st.error(f"GitHub: {e}")
+            st.stop()
 
         try:
             with st.spinner("Uniendo ficheros..."):
@@ -113,6 +136,21 @@ if uploaded_files:
                 file_name=f"T{int(team)}_R{int(round_)} merged_output.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             )
+
+            if gh_settings["enabled"]:
+                try:
+                    with st.spinner("Subiendo a GitHub (repo privado)..."):
+                        items = build_storage_items(
+                            uploaded_files, used_files, int(team), int(round_), output.getvalue()
+                        )
+                        pushed = gh.push_files(gh_settings, items, use_date=False)
+                    st.success(
+                        f"Subidos a GitHub: {len(pushed) - 1} fichero(s) de entrada + el unido."
+                    )
+                    for remote_path, url in pushed:
+                        st.markdown(f"- [{remote_path}]({url})")
+                except Exception as e:
+                    st.error(f"No se pudo subir a GitHub: {e}")
 
         except Exception as e:
             st.error(f"An error occurred: {e}")

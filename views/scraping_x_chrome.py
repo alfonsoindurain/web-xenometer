@@ -29,7 +29,8 @@ except ImportError:
 
 import pandas as pd
 
-from tweets_utils import tweets_to_dataframe
+import github_storage as gh
+from tweets_utils import combine_ndjson, prepare_destination, tweets_to_dataframe
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRAPER = ROOT / "scraper_chrome.py"
@@ -89,7 +90,10 @@ if queries:
     st.caption("Consultas que se lanzarán:")
     st.code("\n".join(queries), language=None)
 
-target = st.number_input("Tweets objetivo por búsqueda", min_value=1, value=20, step=10)
+c_target, c_round = st.columns(2)
+target = c_target.number_input("Tweets objetivo por búsqueda", min_value=1, value=50, step=10)
+ronda = c_round.number_input("Ronda actual", min_value=1, value=1, step=1,
+                             help="Los ficheros se llamarán resultado_scraping_ronda_<ronda>")
 make_excel = st.checkbox("Generar también el Excel al terminar", value=True)
 
 # --- Ajustes avanzados -------------------------------------------------------
@@ -111,6 +115,9 @@ with st.expander("Ajustes del navegador y del ritmo"):
     delay_max = c2.number_input("Pausa máxima entre scrolls (s)", min_value=0.5, value=3.5, step=0.5)
     scroll_step = c3.number_input("Píxeles por scroll", min_value=100, value=600, step=100)
 
+
+
+gh_settings = gh.settings_ui(saved, key_prefix="chrome")
 
 
 def find_chrome():
@@ -162,6 +169,13 @@ if missing:
 
 if st.button("Iniciar scraping", type="primary", disabled=bool(missing)):
 
+    # Comprobar GitHub ANTES de abrir Chrome, para no scrapear y fallar al final
+    try:
+        gh.preflight(gh_settings)
+    except Exception as e:
+        st.error(f"GitHub: {e}")
+        st.stop()
+
     job = {
         "searches": queries,
         "config": {
@@ -177,6 +191,7 @@ if st.button("Iniciar scraping", type="primary", disabled=bool(missing)):
 
     st.session_state["chrome_files"] = []
     st.session_state["chrome_xlsx"] = None
+    st.session_state["chrome_pushed"] = []
 
     lines = []
     log_box = st.empty()
@@ -219,8 +234,11 @@ if st.button("Iniciar scraping", type="primary", disabled=bool(missing)):
         elif not result_files:
             st.warning("Terminado, pero no se capturó ningún tweet.")
         else:
+            base_name = f"resultado_scraping_R{int(ronda)}"
+            final_ndjson, n_items = combine_ndjson(result_files, Path(output_dir), base_name)
+            result_files = [str(final_ndjson)]
             st.session_state["chrome_files"] = result_files
-            st.success(f"Terminado: {len(result_files)} fichero(s) NDJSON.")
+            st.success(f"Terminado: {n_items} tweets en {final_ndjson.name}.")
 
             if make_excel:
                 tweets = []
@@ -233,7 +251,7 @@ if st.button("Iniciar scraping", type="primary", disabled=bool(missing)):
                 df.to_excel(buffer, index=False)
                 xlsx_bytes = buffer.getvalue()
 
-                xlsx_path = Path(output_dir) / (Path(result_files[0]).stem + ".xlsx")
+                xlsx_path = prepare_destination(Path(output_dir) / f"{base_name}.xlsx")
                 xlsx_path.write_bytes(xlsx_bytes)
 
                 st.session_state["chrome_xlsx"] = {
@@ -242,6 +260,20 @@ if st.button("Iniciar scraping", type="primary", disabled=bool(missing)):
                     "rows": len(df),
                     "preview": df.head(10),
                 }
+
+            if gh_settings["enabled"]:
+                try:
+                    items = [(Path(p).name, Path(p).read_bytes()) for p in result_files]
+                    x = st.session_state.get("chrome_xlsx")
+                    if x:
+                        items.append((x["name"], x["bytes"]))
+                    log("")
+                    log("Subiendo a GitHub (repo privado)...")
+                    pushed = gh.push_files(gh_settings, items, log)
+                    st.session_state["chrome_pushed"] = pushed
+                    st.success(f"Subidos {len(pushed)} fichero(s) a GitHub.")
+                except Exception as e:
+                    st.error(f"No se pudo subir a GitHub: {e}")
 
     except Exception as e:
         st.error(f"An error occurred: {e}")
@@ -275,3 +307,9 @@ if xlsx:
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         key="chrome_dl_xlsx",
     )
+
+pushed = st.session_state.get("chrome_pushed")
+if pushed:
+    st.subheader("Subido a GitHub")
+    for remote_path, url in pushed:
+        st.markdown(f"- [{remote_path}]({url})")

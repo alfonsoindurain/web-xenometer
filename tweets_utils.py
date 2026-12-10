@@ -1,5 +1,8 @@
 """Conversión de tweets (formato Zeeschuimer) a tabla. Compartido por varias páginas."""
+import json
+import shutil
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 
@@ -60,3 +63,48 @@ def tweets2info(tweets: list):
 
 def tweets_to_dataframe(tweets: list):
     return pd.DataFrame(tweets2info(tweets), columns=COLUMNS)
+
+
+def prepare_destination(path):
+    """Si el fichero ya existe, lo renombra (…_anterior_<fecha>) en vez de pisarlo."""
+    path = Path(path)
+    if path.exists():
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        path.rename(path.with_name(f"{path.stem}_anterior_{stamp}{path.suffix}"))
+    return path
+
+
+def combine_ndjson(files, out_dir, base_name):
+    """Une los NDJSON de varias búsquedas en <out_dir>/<base_name>.ndjson, sin duplicar
+    tweets (por item_id). Los ficheros por búsqueda se mueven a <out_dir>/por_busqueda/.
+    Devuelve (ruta_del_unido, numero_de_tweets)."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    seen = set()
+    lines = []
+    for f in files:
+        with open(f, encoding="utf-8-sig") as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                item_id = json.loads(line).get("item_id")
+                if item_id is not None:
+                    if item_id in seen:
+                        continue
+                    seen.add(item_id)
+                lines.append(line.rstrip("\n"))
+
+    dest = prepare_destination(out_dir / f"{base_name}.ndjson")
+    with open(dest, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+    # Solo tras escribir bien el unido, se apartan los ficheros por búsqueda
+    por_busqueda = out_dir / "por_busqueda"
+    por_busqueda.mkdir(exist_ok=True)
+    for f in files:
+        f = Path(f)
+        if f.exists() and f.resolve() != dest.resolve():
+            shutil.move(str(f), str(prepare_destination(por_busqueda / f.name)))
+
+    return dest, len(lines)
