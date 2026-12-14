@@ -68,16 +68,21 @@ terms_text = st.text_area(
     height=100
 )
 
-col1, col2, col3 = st.columns(3)
+col1, col2 = st.columns(2)
 lang = col1.text_input("Idioma (lang)", value="es", help="Déjalo vacío para no filtrar por idioma")
-since = col2.date_input("Desde (since)", value=date.today() - timedelta(days=7))
-until = col3.date_input("Hasta (until)", value=date.today(), help="X trata esta fecha como exclusiva")
+user = col2.text_input("Cuenta (user)", value="", help="Déjalo vacío para no filtrar por cuenta de usuario")
+
+col1, col2 = st.columns(2)
+since = col1.date_input("Desde (since)", value=date.today() - timedelta(days=7))
+until = col2.date_input("Hasta (until)", value=date.today(), help="X trata esta fecha como exclusiva")
 
 
 def build_query(term):
     parts = [term.strip()]
     if lang.strip():
         parts.append(f"lang:{lang.strip()}")
+    if user.strip():
+        parts.append(f"from:{user.strip()}")
     parts.append(f"since:{since:%Y-%m-%d}")
     parts.append(f"until:{until:%Y-%m-%d}")
     return " ".join(parts)

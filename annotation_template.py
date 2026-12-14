@@ -170,7 +170,7 @@ def compose_visual(has, desc):
 # Localizar columnas en una hoja con el formato de la plantilla
 # ---------------------------------------------------------------------------
 _COLUMN_KEYS = [
-    ("num", "número de indentificación"),
+    ("num", "número de identificación"),
     ("text", "contenido del tweet"),
     ("url", "contenido completo"),
     ("user", "usuario"),
@@ -243,13 +243,11 @@ def build_from_scraping(df):
     ws.title = "Team 1 Sheet"
     bold = Font(name=FONT_NAME, size=12, bold=True)
     body = Font(name=FONT_NAME, size=12)
-
     for c, (es, en) in enumerate(zip(HEADERS_ES, HEADERS_EN), start=1):
         for r, value in ((1, es), (2, en)):
             if value is not None:
                 ws.cell(r, c, value).font = bold
     ws.cell(2, 13, HEADERS_EN[12]).font = bold
-
     n = len(df)
     for i, (_, row) in enumerate(df.iterrows(), start=1):
         r = i + 2
@@ -259,19 +257,16 @@ def build_from_scraping(df):
             cell.font = Font(name=FONT_NAME, size=11 if c == 2 else 12)
             if isinstance(v, str) and v.startswith("="):
                 cell.data_type = "s"                      # un tweet que empieza por "=" no es una fórmula
-
     for r, opt in enumerate(GUIDE_OPTIONS, start=3):      # guía de referencia en la columna M
         ws.cell(r, 13, opt).font = body
 
     for col, width in COL_WIDTHS.items():
         ws.column_dimensions[col].width = width
-
     last = max(n + 2, 3)
     for formula, col in (('"Yes,No"', "F"), ('"-3,-2,-1,0,1,2,3"', "G"), ('"High,Medium,Low"', "I")):
         dv = DataValidation(type="list", formula1=formula, allow_blank=True, showErrorMessage=True)
         dv.add(f"{col}3:{col}{last}")
         ws.add_data_validation(dv)
-
     ws.freeze_panes = "C3"
     ws.auto_filter.ref = f"F1:K{last}"
     ws.sheet_view.zoomScale = 60
@@ -287,7 +282,7 @@ def workbook_bytes(wb):
 # ---------------------------------------------------------------------------
 # Entrada / salida
 # ---------------------------------------------------------------------------
-SCRAPING_COLUMNS = ["Text", "URL", "User"]
+SCRAPING_COLUMNS = ["Contenido del Tweet", "Contenido Completo", "Usuario"]
 
 
 def load_any(data: bytes):
