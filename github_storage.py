@@ -174,16 +174,19 @@ def upload_file(token, repo, path, content: bytes, message, branch=None):
 # Helpers para las páginas de Streamlit
 # ---------------------------------------------------------------------------
 
-def settings_ui(saved, key_prefix="gh", default_folder="scraping"):
+def settings_ui(saved, key_prefix="gh", default_folder="scraping", expanded=False, auto=True):
     """Bloque de ajustes en Streamlit. Devuelve un dict con la configuración."""
     import streamlit as st
 
-    with st.expander("☁️ Guardar copia en GitHub (repositorio privado)"):
-        enabled = st.checkbox(
-            "Subir automáticamente los resultados al terminar",
-            value=bool(saved.get("github_enabled", False)),
-            key=f"{key_prefix}_enabled",
-        )
+    with st.expander("☁️ Guardar copia en GitHub (repositorio privado)", expanded=expanded):
+        if auto:
+            enabled = st.checkbox(
+                "Subir automáticamente los resultados al terminar",
+                value=bool(saved.get("github_enabled", False)),
+                key=f"{key_prefix}_enabled",
+            )
+        else:
+            enabled=True
         repo = st.text_input(
             "Repositorio de datos (usuario/repositorio)",
             value=saved.get("github_repo", ""),
