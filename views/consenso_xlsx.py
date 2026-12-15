@@ -30,7 +30,7 @@ def K(i, field, part=""):
 
 def option_label(field, value):
     """Devuelve la etiqueta visible según el idioma, sin alterar el valor interno."""
-    if field == "foreign":
+    if field in ("foreign","visual"):
         return tr("common.yes") if value == "Yes" else tr("common.no")
 
     if field == "conf":
@@ -59,8 +59,11 @@ def sync(i):
         if f in ("foreign", "rating", "conf"):
             t["final"][f] = S.get(K(i, f))
         elif f == "visual":
-            has = cs.OPTIONS["visual"].get(S.get(K(i, "visual")))
-            t["final"]["visual"] = at.compose_visual(has, S.get(K(i, "visual", "_desc")) or "")
+            has = S.get(K(i, "visual")) == "Yes"
+            t["final"]["visual"] = at.compose_visual(
+                has,
+                S.get(K(i, "visual", "_desc")) or ""
+            )
         else:
             t["final"][f] = S.get(K(i, f)) or None
 
@@ -77,7 +80,7 @@ def seed(i):
         elif f == "visual":
             has, desc = at.parse_visual(v)
             if K(i, f) not in S and has is not None:
-                S[K(i, f)] = "Sí" if has else "No"
+                S[K(i, f)] = "Yes" if has else "No"
             if K(i, f, "_desc") not in S and desc:
                 S[K(i, f, "_desc")] = desc
         elif K(i, f) not in S:
@@ -105,7 +108,7 @@ def pick_text(key, text):
 
 def pick_visual(i, value):
     has, desc = at.parse_visual(value)
-    S[K(i, "visual")] = "Sí" if has else "No"
+    S[K(i, "visual")] = "Yes" if has else "No"
     S[K(i, "visual", "_desc")] = desc
 
 
@@ -247,11 +250,33 @@ def field_row(i, t, field, names):
 
         elif field == "visual":
             if best:
-                st.button(tr("consenso.use_value_quoted",value=cs.display_value(field, best[0]), n=best[1], m=best[2]), key=K(i, field, "_best"), on_click=pick_visual, args=(i, best[0]))
-            st.selectbox(cs.LABELS[field], list(cs.OPTIONS["visual"]), index=None, key=K(i, field),placeholder=tr("consenso.choose"),label_visibility="collapsed")
-            st.text_input(tr("consenso.visual_desc"), key=K(i, field, "_desc"),
-                          disabled=S.get(K(i, field)) != "Sí", placeholder=tr("consenso.visual_placeholder"),
-                          label_visibility="collapsed")
+                st.button(
+                    f"Usar «{cs.display_value(field, best[0])}» ({best[1]} de {best[2]})",
+                    key=K(i, field, "_best"),
+                    on_click=pick_visual,
+                    args=(i, best[0])
+                )
+
+            st.selectbox(
+                cs.LABELS[field],
+                ["Yes", "No"],
+                index=None,
+                key=K(i, field),
+                format_func=lambda value: (
+                    tr("common.yes") if value == "Yes"
+                    else tr("common.no")
+                ),
+                placeholder=tr("consenso.choose"),
+                label_visibility="collapsed"
+            )
+
+            st.text_input(
+                tr("consenso.visual_description"),
+                key=K(i, field, "_desc"),
+                disabled=S.get(K(i, field)) != "Yes",
+                placeholder=tr("consenso.visual_placeholder"),
+                label_visibility="collapsed"
+            )
 
         else:
             widget = st.text_area if field == "reason" else st.text_input
