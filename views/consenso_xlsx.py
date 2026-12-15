@@ -201,9 +201,8 @@ def field_row(i, t, field, names):
         if n not in t["respondents"]:
             cols[j + 1].markdown("—")
             continue
-        print(field)
 
-        if field in ("foreign", "conf"):
+        if field in ("foreign", "conf", "visual"):
             value = cs.OPT[field].get(t["answers"][n][field],None)
         else:
             value = t["answers"][n][field]
@@ -251,7 +250,7 @@ def field_row(i, t, field, names):
         elif field == "visual":
             if best:
                 st.button(
-                    f"Usar «{cs.display_value(field, best[0])}» ({best[1]} de {best[2]})",
+                    tr("consenso.use_value",value=cs.display_value(field, best[0]), n=best[1], m=best[2]),
                     key=K(i, field, "_best"),
                     on_click=pick_visual,
                     args=(i, best[0])

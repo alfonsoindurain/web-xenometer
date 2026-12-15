@@ -37,7 +37,8 @@ OPTIONS = {
 }
 OPT = {
     "foreign":{"Yes":tr("common.yes"), "No":tr("common.no")},
-    "conf":{"High":tr("common.medium"), "Medium":tr("common.medium"), "Low":tr("common.low")}
+    "conf":{"High":tr("common.medium"), "Medium":tr("common.medium"), "Low":tr("common.low")},
+    "visual":{"Yes":tr("common.yes"), "No":tr("common.no")}
     }
 
 def label_of(field, value):
@@ -205,7 +206,7 @@ def display_value(field, value):
         return str(value)
     if field == "visual":
         has, desc = at.parse_visual(value)
-        return "No" if has is False else (f"Sí: {desc}" if desc else "Sí")
+        return tr("common.no") if has is False else (f"{tr("common.yes")}: {desc}" if desc else tr("common.yes"))
     return str(value)
 
 
