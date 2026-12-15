@@ -9,6 +9,7 @@ import re
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font
 from openpyxl.worksheet.datavalidation import DataValidation
+from i18n import tr
 
 HEADERS_ES = ['Número de Indentificación',
  'Contenido del Tweet ',
@@ -38,36 +39,15 @@ HEADERS_EN = ['Tweet Number',
  'Razonamientos (Opciones)']
 
 # Guía de clasificación (columna M de la plantilla): "<valor> (<descripción>)"
-GUIDE_OPTIONS = ['-3 (Hace un llamado a la adopción de medidas/políticas violentas o perjudiciales)',
- '-3 (Usa lenguaje despectivo y xenofóbico)',
- '-3 (Llamados a la acción que claramente perjudican a los inmigrantes)',
- '-3 (Hashtag xenofóbico que hace un llamado a una acción o usa un verbo (Ex. '
- '#deportallimmigrants/#arrestalosinmigrantes))',
- '-2 (Abiertamente odioso hacia un grupo extranjero- Ciberodio hacia un grupo extranjero) ',
- '-2 (Apoya abiertamente a organizaciones/políticas/movimientos xenófobos) ',
- '-2 (Pone a grupos extranjeros o entidades proinmigrantes en una luz negativa dando ejemplos concretos.)',
- '-2 (Apoya la acción que claramente desfavorece a los inmigrantes)',
- '-2 (Critica la política que claramente favorece a los inmigrantes) ',
- '-2 (Hashtags xenófobos que no llaman a la acción o usan un verbo (Ex. '
- '#Immigrantssuck/#inmigrantesingratos))',
- '-1 (Incitar indirectamente al odio hacia un grupo extranjero utilizando un lenguaje codificado o '
- 'sugestivo) ',
- '-1 (Comentarios antihumanitarios/en contra de la ayuda humanitaria) ',
- '-1 (Comentarios racistas que no se dirigen específicamente a los extranjeros)',
- '0 (Comparte hechos, estadísticas o noticias sobre grupos extranjeros y organizaciones/políticas '
- 'relacionadas con el extranjero, pero no hace comentarios)',
- '1 (Expresa una oposición abstracta contra la xenofobia)',
- '1 (Comentarios a favor de la ayuda humanitaria)',
- '1 (Comentarios antirracistas que no se refieren específicamente a los extranjeros)',
- '2 (Critica/condena actos xenófobos específicos o políticas que claramente desfavorecen a extranjeros)',
- '2 (Apoya abiertamente a los movimientos/políticas/organizaciones que son pro extranjeros) ',
- '2 (Coloca a grupos extranjeros o entidades pro inmigrantes en una luz positiva dando ejemplo concreto) ',
- '2 (Encomienda la acción o la política que beneficia claramente a los extranjeros)',
- '2 (Hashtags pro extranjero que no piden acción o usa un verbo (Ex. #ICEsucks))',
- '3 (Llama a la movilización en contra de actos xenófobos/ hace un llamado a actos que benefician a los '
- 'extranjeros) ',
- '3 (Comparte la historia de una víctima de xenofobia)',
- '3 (Hashtags a favor de extranjeros que llaman a la acción o usan un verbo (Ej. #abolishICE))']
+GUIDE_OPTIONS = {
+    "-3":"guide.-3",
+    "-2":"guide.-2",
+    "-1":"guide.-1",
+    "0":"guide.0",
+    "1":"guide.1",
+    "2":"guide.2",
+    "3":"guide.3",
+}
 
 COL_WIDTHS = {'A': 10.86,
  'B': 49.0,
@@ -86,17 +66,12 @@ FONT_NAME = 'Aptos Narrow'
 # ---------------------------------------------------------------------------
 # Guía de clasificación
 # ---------------------------------------------------------------------------
-_GUIDE_RE = re.compile(r"^\s*([+-]?\d)\s*\((.*)\)\s*$", re.S)
+_GUIDE_RE = re.compile(r"^\s*([+-]?\d)\s*((?:\(.*?\)\s*)+)$", re.S)
 RATING_VALUES = ["-3", "-2", "-1", "0", "1", "2", "3"]
 
 
 def guide_by_rating():
-    """{'-3': [descripciones...], ..., '3': [...]}, a partir de la columna M."""
-    guide = {v: [] for v in RATING_VALUES}
-    for option in GUIDE_OPTIONS:
-        m = _GUIDE_RE.match(option or "")
-        if m:
-            guide[str(int(m.group(1)))].append(m.group(2).strip())
+    guide = {v: str(GUIDE_OPTIONS[v]) for v in RATING_VALUES}
     return guide
 
 

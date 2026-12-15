@@ -1,6 +1,6 @@
 import html
 import re
-
+from i18n import tr
 import streamlit as st
 
 import annotation_template as at
@@ -20,19 +20,14 @@ GUIDE = at.guide_by_rating()
 def rerun():
     (getattr(st, "rerun", None) or st.experimental_rerun)()
 
-
-# ---------------------------------------------------------------------------
-# Estado y utilidades
-# ---------------------------------------------------------------------------
 def is_done(t):
     if t["foreign"] is None:
         return False
-    return t["foreign"] == "No" or (t["rating"] is not None and t["conf"] is not None)
-
+    return t["foreign"] == tr("common.no") or (t["rating"] is not None and t["conf"] is not None)
 
 def summary_text(t):
     if not is_done(t):
-        return "Pendiente"
+        return tr("anotar.pending")
     parts = [YES_NO_LABEL.get(t["foreign"], "")]
     if t["rating"] is not None:
         parts.append(VALUE_TO_RATING[t["rating"]])
@@ -40,71 +35,79 @@ def summary_text(t):
         parts.append(CONF_LABEL[t["conf"]])
     return "✓ " + " · ".join(parts)
 
-
 def keys_for(i):
     return {k: f"{k}_{i}" for k in ("foreign", "rating", "conf", "reason", "comments", "vis", "visdesc")}
 
+def foreign_changed(i):
+    k = keys_for(i)
+
+    if S.get(k["foreign"]) == "No":
+        S[k["rating"]] = None
+        S[k["conf"]] = None
+
+        S.ann_tweets[i]["rating"] = None
+        S.ann_tweets[i]["conf"] = None
 
 def sync(i):
-    """Copia los valores de los widgets del tweet i a la lista de tweets."""
     if not (0 <= i < len(S.get("ann_tweets", []))):
         return
+
     k = keys_for(i)
-    if k["foreign"] not in S:          # ese tweet no está pintado: nada que copiar
+
+    if k["foreign"] not in S:
         return
+
     t = S.ann_tweets[i]
-    t["foreign"] = YES_NO.get(S.get(k["foreign"]))
-    t["rating"] = RATING_TO_VALUE.get(S.get(k["rating"]))
-    t["conf"] = CONF.get(S.get(k["conf"]))
+
+    raw_rating = S.get(k["rating"])
+    converted_rating = RATING_TO_VALUE.get(raw_rating)
+    t["foreign"] = S.get(k["foreign"])
+    t["rating"] = converted_rating
+    t["conf"] = S.get(k["conf"])
     t["reason"] = S.get(k["reason"]) or ""
     t["comments"] = S.get(k["comments"]) or ""
-    vis = S.get(k["vis"])
-    t["visual_has"] = True if vis == "Sí" else False if vis == "No" else None
-    t["visual_desc"] = S.get(k["visdesc"]) or ""
 
+    vis = S.get(k["vis"])
+    t["visual_has"] = True if vis == "Yes" else False if vis == "No" else None
+    t["visual_desc"] = S.get(k["visdesc"]) or ""
 
 def seed(i):
     """Carga en los widgets del tweet i lo que ya está guardado."""
     t, k = S.ann_tweets[i], keys_for(i)
+
     values = {
-        k["foreign"]: YES_NO_LABEL.get(t["foreign"]),
+        k["foreign"]: t["foreign"],
         k["rating"]: VALUE_TO_RATING.get(t["rating"]),
-        k["conf"]: CONF_LABEL.get(t["conf"]),
+        k["conf"]: t["conf"],
         k["reason"]: t["reason"] or None,
         k["comments"]: t["comments"] or None,
-        k["vis"]: "Sí" if t["visual_has"] else "No" if t["visual_has"] is False else None,
+        k["vis"]: "Yes" if t["visual_has"] is True else "No" if t["visual_has"] is False else None,
         k["visdesc"]: t["visual_desc"] or None,
     }
+
     for key, value in values.items():
         if key not in S and value is not None:
             S[key] = value
-
 
 def goto(j):
     sync(S.ann_cur)
     S.ann_cur = max(0, min(j, len(S.ann_tweets) - 1))
 
-
 def reset_session():
-    for key in [k for k in S.keys() if k.startswith(("ann_", "foreign_", "rating_", "conf_", "reason_",
-                                                       "comments_", "vis_", "visdesc_"))]:
+    for key in [k for k in S.keys() if k.startswith(("ann_", "foreign_", "rating_", "conf_", "reason_","comments_", "vis_", "visdesc_"))]:
         del S[key]
 
-
-# ---------------------------------------------------------------------------
-# Guía de clasificación (pop-up)
-# ---------------------------------------------------------------------------
 def render_guide(selected):
-    st.caption("Cada valor tiene varias descripciones posibles.")
+    st.caption(tr("anotar.guide.caption"))
     left, right = st.columns(2)
     for column, values in ((left, ["-3", "-2", "-1"]), (right, ["0", "1", "2", "3"])):
         with column:
             for v in values:
-                items = GUIDE.get(v, [])
+                items = tr(GUIDE.get(v, [])).split("\n")
                 box = st.container(border=True) if v == selected else st.container()
                 with box:
-                    mark = " · seleccionado" if v == selected else ""
-                    st.markdown(f"**{VALUE_TO_RATING[v]}** · {len(items)} descripciones{mark}")
+                    mark = tr("anotar.guide.selected") if v == selected else ""
+                    st.markdown(tr("anotar.guide.group", rating=VALUE_TO_RATING[v],n=len(items), selected=mark))
                     st.markdown("\n".join(f"- {d}" for d in items))
 
 
@@ -112,11 +115,11 @@ _dialog = getattr(st, "dialog", None) or getattr(st, "experimental_dialog", None
 guide_dialog = None
 if _dialog is not None:
     try:
-        @_dialog("Guía de clasificación", width="large")
+        @_dialog(tr("anotar.guide.title"), width="large")
         def guide_dialog(selected):
             render_guide(selected)
-    except TypeError:                      # versiones sin el parámetro width
-        @_dialog("Guía de clasificación")
+    except TypeError:
+        @_dialog(tr("anotar.guide.title"))
         def guide_dialog(selected):
             render_guide(selected)
 
@@ -125,40 +128,36 @@ if _dialog is not None:
 # Pantalla 1: subir el archivo
 # ---------------------------------------------------------------------------
 def upload_screen():
-    st.title("📝 Anotar tweets")
-    st.write(
-        "Sube el Excel con los tweets. De él se leen el número, el contenido, el enlace y el "
-        "usuario de cada uno. Todo se procesa en tu navegador."
-    )
+    st.title(tr("anotar.title"))
+    st.write(tr("anotar.upload.intro"))
     up = st.file_uploader(
-        "Archivo .xlsx",
+        tr("anotar.upload.label"),
         type=["xlsx"],
-        help="Vale el Excel del scraping (resultado_scraping_ronda_X.xlsx), un fichero ya dividido "
-             "(T1_R12_….xlsx) o un Excel de anotación empezado."
+        help=tr("anotar.upload.help")
     )
     if not up:
-        st.info("Sube un archivo para empezar.")
+        st.info(tr("anotar.upload.prompt"))
         return
 
     try:
         base, tweets, kind = at.load_any(up.getvalue())
     except Exception as e:
-        st.error(f"No se pudo leer el archivo: {e}")
+        st.error(tr("anotar.upload.error",error=e))
         return
 
     if not tweets:
-        st.warning("El archivo no contiene tweets.")
+        st.warning(tr("anotar.upload.empty"))
         return
 
     done = sum(is_done(t) for t in tweets)
-    origin = ("Excel de anotación" if kind == "plantilla"
-              else "Excel del scraping (se convierte al formato de anotación)")
-    st.success(f"**{up.name}** · {len(tweets)} tweets leídos · {done} ya anotados")
-    st.caption(origin + ". Columnas detectadas: ✓ Número · ✓ Contenido · ✓ Enlace · ✓ Usuario")
+    origin = (tr("anotar.upload.kind_template") if kind == "plantilla"
+              else tr("anotar.upload.kind_scraping"))
+    st.success(tr("anotar.upload.read", name=up.name, n=len(tweets), done=done))
+    st.caption(tr("anotar.upload.columns", kind=origin))
 
-    keep = st.checkbox("Conservar lo ya anotado y continuar donde lo dejaste", value=True)
+    keep = st.checkbox(tr("anotar.upload.keep"), value=True)
 
-    if st.button("Empezar a anotar →", type="primary"):
+    if st.button(tr("anotar.upload.start"), type="primary"):
         if not keep:
             for t in tweets:
                 t.update(foreign=None, rating=None, reason="", conf=None,
@@ -173,7 +172,7 @@ def upload_screen():
 # ---------------------------------------------------------------------------
 def tweet_box(t):
     url = t["url"] if t["url"].startswith("http") else ""
-    link = f'<a href="{html.escape(url, quote=True)}" target="_blank">Ver en X</a>' if url else ""
+    link = f'<a href="{html.escape(url, quote=True)}" target="_blank">{tr("anotar.view_on_x")}</a>' if url else ""
     text = html.escape(t["text"]).replace("\n", "<br>")
     st.markdown(
         '<div style="background:#E8F0FA;border:1px solid #B9CDE8;border-radius:10px;padding:16px 18px;color:#14233A">'
@@ -196,7 +195,7 @@ def summary_card(i):
 def annotate_screen():
     tweets = S.ann_tweets
     total = len(tweets)
-    sync(S.ann_cur)                      # guarda lo último que se tocó
+    sync(S.ann_cur)
     cur = S.ann_cur
     done = sum(is_done(t) for t in tweets)
 
@@ -204,12 +203,12 @@ def annotate_screen():
     with st.sidebar:
         st.markdown(f"**{S.ann_name}**")
         st.progress(done / total if total else 0.0)
-        st.caption(f"{done} / {total} anotados")
-        mode = st.radio("Mostrar", ["Todos", "Pendientes", "Hechos"], horizontal=True, key="ann_filter")
+        st.caption(tr("anotar.sidebar.progress",done=done, total=total))
+        mode = st.radio(tr("anotar.filter.label"), [tr("anotar.filter.all"), tr("anotar.filter.pending"), tr("anotar.filter.done")], horizontal=True, key="ann_filter")
         with st.container(height=380):
             for i, t in enumerate(tweets):
                 finished = is_done(t)
-                if (mode == "Pendientes" and finished) or (mode == "Hechos" and not finished):
+                if (mode == tr("anotar.filter.pending") and finished) or (mode == tr("anotar.filter.done") and not finished):
                     continue
                 icon = "●" if i == cur else "✓" if finished else "○"
                 st.button(f"{icon} {t['num']} · @{t['user']}", key=f"jump_{i}", on_click=goto, args=(i,),
@@ -217,21 +216,20 @@ def annotate_screen():
         st.divider()
 
         m = re.match(r"^(T\d+_R\d+)_?(.*?)(\.xlsx)?$", S.ann_name, flags=re.I)
-        person = st.text_input("Tu nombre (para el nombre del fichero)", value=m.group(2) if m else "",
-                               key="ann_person")
+        person = st.text_input(tr("anotar.person"), value=m.group(2) if m else "",key="ann_person")
         if m:
             out_name = f"{m.group(1)}_{person.strip()}.xlsx"
         else:
             out_name = re.sub(r"\.xlsx$", "", S.ann_name, flags=re.I) + "_anotado.xlsx"
-        st.download_button("Descargar Excel", data=at.export_bytes(S.ann_base, tweets), file_name=out_name,
+        st.download_button(tr("anotar.download"), data=at.export_bytes(S.ann_base, tweets), file_name=out_name,
                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                            type="primary", use_container_width=True)
-        st.caption("Descarga el Excel de vez en cuando: si recargas la página, se pierde el progreso.")
-        if st.button("Cargar otro archivo", use_container_width=True):
+        st.caption(tr("anotar.download_hint"))
+        if st.button(tr("anotar.load_other"), use_container_width=True):
             reset_session()
             rerun()
 
-    st.title("📝 Anotar tweets")
+    st.title(tr("anotar.title"))
 
     if cur > 0:
         summary_card(cur - 1)
@@ -243,40 +241,38 @@ def annotate_screen():
     with st.container(border=True):
         tweet_box(t)
         st.write("")
-
         c1, c2 = st.columns(2)
-        c1.radio("¿Relacionado al extranjero?", list(YES_NO), horizontal=True, index=None, key=k["foreign"])
-        c2.radio("Nivel de seguridad", list(CONF), horizontal=True, index=None, key=k["conf"])
+        c1.radio(tr("anotar.foreign"), ["Yes", "No"], format_func=lambda v: tr(f"common.{v.lower()}"),horizontal=True, index=None, key=k["foreign"],on_change=foreign_changed,args=(cur,))
 
-        st.radio("Clasificación", RATING_LABELS, horizontal=True, index=None, key=k["rating"])
+        c2.radio(tr("anotar.conf"), ["High", "Medium", "Low"], format_func=lambda v: tr(f"common.{v.lower()}"), horizontal=True, index=None, key=k["conf"])
+
+        st.radio(tr("anotar.rating"), RATING_LABELS, horizontal=True, index=None, key=k["rating"])
         selected = RATING_TO_VALUE.get(S.get(k["rating"]))
         h1, h2 = st.columns([3, 1])
         if selected is None:
-            h1.caption("Elige una clasificación para ver cuántas descripciones tiene.")
+            h1.caption(tr("anotar.rating_hint_none"))
         else:
-            h1.caption(f"**{VALUE_TO_RATING[selected]}** · {len(GUIDE[selected])} descripciones posibles")
-        if h2.button("Ver guía completa", key=f"guide_{cur}"):
+            h1.caption(tr("anotar.rating_hint", rating=VALUE_TO_RATING[selected], n=len(GUIDE[selected])))
+        if h2.button(tr("anotar.guide_button"), key=f"guide_{cur}"):
             if guide_dialog is not None:
                 guide_dialog(selected)
             else:
                 S.ann_show_guide = not S.get("ann_show_guide", False)
         if guide_dialog is None and S.get("ann_show_guide"):
-            with st.expander("Guía de clasificación", expanded=True):
+            with st.expander(tr("anotar.guide.title"), expanded=True):
                 render_guide(selected)
 
         r1, r2 = st.columns(2)
-        r1.text_area("Razonamiento", key=k["reason"], height=100)
-        r2.text_area("Comentarios", key=k["comments"], height=100)
+        r1.text_area(tr("anotar.reason"), key=k["reason"], height=100)
+        r2.text_area(tr("anotar.comments"), key=k["comments"], height=100)
 
         v1, v2 = st.columns([1, 2])
-        v1.radio("¿Incluye visuales? (fotos, vídeos, GIFs…)", list(YES_NO), horizontal=True, index=None,
-                 key=k["vis"])
-        v2.text_input("Descripción de los visuales", key=k["visdesc"], disabled=S.get(k["vis"]) != "Sí",
-                      placeholder="Describe la foto, el vídeo o el GIF")
+        v1.radio(tr("anotar.visual"), ["Yes", "No"], format_func=lambda v: tr(f"common.{v.lower()}"), horizontal=True, index=None, key=k["vis"])
+        v2.text_input(tr("anotar.visual_desc"), key=k["visdesc"], disabled=S.get(k["vis"]) != tr("common.yes"), placeholder=tr("anotar.visual_placeholder"))
 
         b1, b2 = st.columns(2)
-        b1.button("← Anterior", on_click=goto, args=(cur - 1,), disabled=cur == 0, use_container_width=True)
-        b2.button("Guardar y siguiente →", on_click=goto, args=(cur + 1,), disabled=cur >= total - 1,
+        b1.button(tr("common.prev"), on_click=goto, args=(cur - 1,), disabled=cur == 0, use_container_width=True)
+        b2.button(tr("anotar.next"), on_click=goto, args=(cur + 1,), disabled=cur >= total - 1,
                   type="primary", use_container_width=True)
 
     if cur < total - 1:

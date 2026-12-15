@@ -11,7 +11,7 @@
   <script type="module">
     import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@0.85.1/build/stlite.js";
 
-    const V = "25"; // sube este número cada vez que cambies algún .py
+    const V = "26"; // sube este número cada vez que cambies algún .py
 
     mount(
       {
@@ -30,6 +30,8 @@
           "views/anotar_xlsx.py": { url: `./views/anotar_xlsx.py?v=${V}` },
           "views/consenso_xlsx.py": { url: `./views/consenso_xlsx.py?v=${V}` },          
           "views/uploader.py": { url: `./views/uploader.py?v=${V}` },
+          "i18n.py": { url: `./i18n.py?v=${V}` },
+          "translations.py": { url: `./translations.py?v=${V}` },
         },
       },
       document.getElementById("root"),

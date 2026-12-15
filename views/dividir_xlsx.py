@@ -4,11 +4,10 @@ import zipfile
 
 import pandas as pd
 import streamlit as st
+from i18n import tr
 
 
 def split_dataframe(df, n_parts, shuffle=False, seed=None):
-    """Divide df en n_parts trozos disjuntos (cada fila va a un único trozo).
-    Los tamaños difieren como mucho en 1 fila."""
     indices = list(range(len(df)))
     if shuffle:
         random.Random(seed).shuffle(indices)
@@ -44,17 +43,13 @@ def to_xlsx_bytes(df):
     return output.getvalue()
 
 
-st.title("✂️ Dividir XLSX")
+st.title(tr("dividir.title"))
 
-st.write(
-    "Sube un Excel generado con JSON2XLSX y elige en cuántos ficheros "
-    "quieres dividirlo (uno por equipo) y la ronda. Ninguna fila aparece en más de un fichero. "
-    "Los ficheros se llamarán `T<equipo>_R<ronda>_.xlsx`."
-)
+st.write(tr("dividir.helper"))
 
 st.divider()
 
-uploaded_file = st.file_uploader("Sube el fichero XLSX", type=["xlsx"])
+uploaded_file = st.file_uploader(tr("dividir.upload"), type=["xlsx"])
 
 if uploaded_file:
 
@@ -70,33 +65,33 @@ if uploaded_file:
         df["Comentarios"] = ""       
 
     except Exception as e:
-        st.error(f"No se pudo leer el fichero: {e}")
+        st.error(tr("dividir.upload.error", error=e))
         st.stop()
 
     n_rows = len(df)
-    st.success(f"{uploaded_file.name}: {n_rows} filas.")
+    st.success(tr("dividir.upload.success", name=uploaded_file.name, n_rows=n_rows))
 
     if n_rows == 0:
-        st.warning("El fichero no contiene filas.")
+        st.warning(tr("dividir.n_rows"))
         st.stop()
 
     col1, col2 = st.columns(2)
     n_parts = col1.number_input(
-        "Número de equipos (ficheros)",
+        tr("dividir.n_teams"),
         min_value=1,
         max_value=n_rows,
         value=min(2, n_rows),
         step=1
     )
-    round_ = col2.number_input("Ronda", min_value=1, value=1, step=1)
+    round_ = col2.number_input(tr("dividir.round"), min_value=1, value=1, step=1)
 
-    shuffle = st.checkbox("Mezclar las filas antes de dividir (aleatorio)", value=True)
+    shuffle = st.checkbox(tr("dividir.shuffle"), value=True)
     seed = 42
 
-    if st.button("Dividir", type="primary"):
+    if st.button(tr("dividir.split"), type="primary"):
 
         try:
-            with st.spinner("Dividiendo..."):
+            with st.spinner(tr("dividir.splitting")):
 
                 n_parts = int(n_parts)
                 round_ = int(round_)
@@ -115,20 +110,20 @@ if uploaded_file:
             # Comprobación: el reparto no pierde ni repite filas
             assert sum(len(p) for p in parts) == n_rows
 
-            st.success(f"Dividido en {n_parts} fichero(s).")
+            st.success(tr("dividir.n_split", n_parts=n_parts))
 
-            st.subheader("Resumen")
+            st.subheader(tr("dividir.resume"))
             st.dataframe(pd.DataFrame(summary), use_container_width=True)
 
             st.download_button(
-                label="Download ZIP",
+                label=tr("dividir.dowload.zip"),
                 data=zip_buffer.getvalue(),
                 file_name=f"{stem}_dividido.zip",
                 mime="application/zip"
             )
 
         except Exception as e:
-            st.error(f"An error occurred: {e}")
+            st.error(tr("dividir.divide.error", error=e))
 
 else:
-    st.info("Please upload an XLSX file.")
+    st.info(tr("dividir.empty.upload"))
