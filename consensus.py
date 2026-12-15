@@ -8,18 +8,19 @@ import re
 from collections import Counter
 
 import annotation_template as at
+from i18n import tr
 
 # Orden de las filas en la pantalla
 FIELDS = ["foreign", "rating", "conf", "visual", "reason", "comments"]
 SELECTION = ("foreign", "rating", "conf", "visual")
 TEXT = ("reason", "comments")
 LABELS = {
-    "foreign": "¿Relacionado al extranjero?",
-    "rating": "Clasificación",
-    "conf": "Nivel de seguridad",
-    "visual": "¿Incluye visuales?",
-    "reason": "Razonamiento",
-    "comments": "Comentarios",
+    "foreign": tr("consenso.field.foreign"),
+    "rating": tr("consenso.field.rating"),
+    "conf": tr("consenso.field.conf"),
+    "visual": tr("consenso.field.visual"),
+    "reason": tr("consenso.field.reason"),
+    "comments": tr("consenso.field.comments"),
 }
 # Orden de las columnas *_Consenso en el Excel (el de la plantilla: F, G, H, I, J, K)
 EXPORT_ORDER = ["foreign", "rating", "reason", "conf", "visual", "comments"]
@@ -34,7 +35,10 @@ OPTIONS = {
     "conf": {"Alto": "High", "Medio": "Medium", "Bajo": "Low"},
     "visual": {"Sí": True, "No": False},          # Sí/No; la descripción va aparte
 }
-
+OPT = {
+    "foreign":{"Yes":tr("common.yes"), "No":tr("common.no")},
+    "conf":{"High":tr("common.medium"), "Medium":tr("common.medium"), "Low":tr("common.low")}
+    }
 
 def label_of(field, value):
     for label, v in OPTIONS[field].items():
@@ -194,11 +198,11 @@ def display_value(field, value):
     if value is None or str(value).strip() == "":
         return "—"
     if field == "foreign":
-        return label_of("foreign", value) or str(value)
+        return str(value)
     if field == "rating":
         return label_of("rating", value) or str(value)
     if field == "conf":
-        return label_of("conf", value) or str(value)
+        return str(value)
     if field == "visual":
         has, desc = at.parse_visual(value)
         return "No" if has is False else (f"Sí: {desc}" if desc else "Sí")

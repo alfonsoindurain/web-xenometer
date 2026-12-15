@@ -5,6 +5,7 @@ import streamlit as st
 
 import annotation_template as at
 import consensus as cs
+from i18n import tr
 
 S = st.session_state
 
@@ -27,6 +28,20 @@ def chip(text, kind):
 def K(i, field, part=""):
     return f"cs_{i}_{field}{part}"
 
+def option_label(field, value):
+    """Devuelve la etiqueta visible según el idioma, sin alterar el valor interno."""
+    if field == "foreign":
+        return tr("common.yes") if value == "Yes" else tr("common.no")
+
+    if field == "conf":
+        return {
+            "High": tr("common.high"),
+            "Medium": tr("common.medium"),
+            "Low": tr("common.low"),
+        }.get(value, value)
+
+    return cs.label_of(field, value) or str(value)
+
 
 # ---------------------------------------------------------------------------
 # Estado: copiar valores entre los widgets y los tweets
@@ -42,7 +57,7 @@ def sync(i):
         return
     for f in conflicts:
         if f in ("foreign", "rating", "conf"):
-            t["final"][f] = cs.OPTIONS[f].get(S.get(K(i, f)))
+            t["final"][f] = S.get(K(i, f))
         elif f == "visual":
             has = cs.OPTIONS["visual"].get(S.get(K(i, "visual")))
             t["final"]["visual"] = at.compose_visual(has, S.get(K(i, "visual", "_desc")) or "")
@@ -58,7 +73,7 @@ def seed(i):
             continue
         if f in ("foreign", "rating", "conf"):
             if K(i, f) not in S:
-                S[K(i, f)] = cs.label_of(f, v)
+                S[K(i, f)] = v
         elif f == "visual":
             has, desc = at.parse_visual(v)
             if K(i, f) not in S and has is not None:
@@ -103,18 +118,14 @@ def reset_session():
 # Pantalla 1: subir los ficheros
 # ---------------------------------------------------------------------------
 def upload_screen():
-    st.title("🧮 Consenso de anotaciones")
-    st.write(
-        "Sube los ficheros rellenados por los anotadores. Deben compartir la misma raíz "
-        "(por ejemplo `T1_R12_Pedro.xlsx`, `T1_R12_Marcos.xlsx`); el nombre de cada anotador "
-        "se toma del nombre del fichero. Todo se procesa en tu navegador."
-    )
-    files = st.file_uploader("Ficheros .xlsx de los anotadores", type=["xlsx"], accept_multiple_files=True)
+    st.title(tr("consenso.title"))
+    st.write(tr("consenso.upload.intro"))
+    files = st.file_uploader(tr("consenso.upload.label"), type=["xlsx"], accept_multiple_files=True)
     if not files:
-        st.info("Sube al menos dos ficheros para empezar.")
+        st.info(tr("consenso.upload.prompt"))
         return
     if len(files) < 2:
-        st.warning("Hacen falta al menos dos ficheros para comparar.")
+        st.warning(tr("consenso.upload.min"))
         return
 
     root, names, warnings = cs.split_names([f.name for f in files])
@@ -129,8 +140,8 @@ def upload_screen():
         return
 
     table = pd.DataFrame([
-        {"Fichero": f.name, "Anotador": n, "Tweets": len(annotators[n]),
-         "Anotados": sum(cs.has_answers(cs.field_values(t)) for t in annotators[n])}
+        {tr("consenso.col.file"): f.name, tr("consenso.col.annotator"): n, tr("consenso.col.tweets"): len(annotators[n]),
+         tr("consenso.col.annotated"): sum(cs.has_answers(cs.field_values(t)) for t in annotators[n])}
         for n, f in zip(names, files)
     ])
     st.dataframe(table, use_container_width=True, hide_index=True)
@@ -140,15 +151,14 @@ def upload_screen():
     partial = sum(1 for i in items if len(i["answers"]) < len(names))
 
     st.success(
-        f"**Raíz común: {root or '—'}** · {len(names)} anotadores · {summary['total']} tweets  \n"
-        f"{summary['agree']} con acuerdo total · {summary['pending']} con diferencias por resolver"
+        tr("consenso.upload.summary", root=root or '—', annotators=len(names), total=summary['total'], agree=summary['agree'], pending=summary['pending'])
     )
     for w in warnings:
         st.warning(w)
     if partial:
-        st.warning(f"{partial} tweets no aparecen en todos los ficheros; se comparan solo los anotadores que los tienen.")
+        st.warning(tr("consenso.warn.partial",n=partial))
 
-    if st.button("Empezar a revisar →", type="primary"):
+    if st.button(tr("consenso.upload.start"), type="primary"):
         first = next((i for i, t in enumerate(items) if cs.tweet_status(t) == "pending"), 0)
         S.cs_items, S.cs_names, S.cs_root, S.cs_cur = items, names, root, first
         rerun()
@@ -188,7 +198,12 @@ def field_row(i, t, field, names):
         if n not in t["respondents"]:
             cols[j + 1].markdown("—")
             continue
-        value = t["answers"][n][field]
+        print(field)
+
+        if field in ("foreign", "conf"):
+            value = cs.OPT[field].get(t["answers"][n][field],None)
+        else:
+            value = t["answers"][n][field]
         odd = conflict and (best_key is None or cs.cmp_key(field, value) != best_key)
         cols[j + 1].markdown(cell_html(field, value, odd), unsafe_allow_html=True)
 
@@ -201,43 +216,54 @@ def field_row(i, t, field, names):
                 label = html.escape(cs.display_value(field, value)).replace("\n", "<br>")
                 st.markdown(
                     f'<div style="background:#E3EFEE;color:#0F5C5C;padding:6px 10px;border-radius:8px;font-size:14px">'
-                    f'<b>{label}</b> · Acuerdo {len(t["respondents"])}/{len(names)}</div>',
+                    f'<b>{label}</b> · {tr("consenso.chip.agree",k=len(t["respondents"]), n=len(names))}</div>',
                     unsafe_allow_html=True,
                 )
             return
 
-        st.markdown(chip("Diferente", "dif"), unsafe_allow_html=True)
+        st.markdown(chip(tr("consenso.chip.diff"), "dif"), unsafe_allow_html=True)
 
         if field in ("foreign", "rating", "conf"):
             if best:
-                label = cs.display_value(field, best[0])
-                st.button(f"Usar {label} ({best[1]} de {best[2]})", key=K(i, field, "_best"),
-                          on_click=pick_value, args=(K(i, field), label))
-            st.selectbox(cs.LABELS[field], list(cs.OPTIONS[field]), index=None, key=K(i, field),
-                         placeholder="Elegir…", label_visibility="collapsed")
+                label = option_label(field, best[0])
+                st.button(
+                    f"{tr('consenso.use_value', value=label, n=best[1], m=best[2])}",
+                    key=K(i, field, "_best"),
+                    on_click=pick_value,
+                    args=(K(i, field), best[0])
+                )
+
+            options = list(cs.OPTIONS[field].values())
+
+            st.selectbox(
+                cs.LABELS[field],
+                options,
+                index=None,
+                key=K(i, field),
+                format_func=lambda value: option_label(field, value),
+                placeholder=tr("consenso.choose"),
+                label_visibility="collapsed"
+            )
 
         elif field == "visual":
             if best:
-                st.button(f"Usar «{cs.display_value(field, best[0])}» ({best[1]} de {best[2]})",
-                          key=K(i, field, "_best"), on_click=pick_visual, args=(i, best[0]))
-            st.selectbox(cs.LABELS[field], list(cs.OPTIONS["visual"]), index=None, key=K(i, field),
-                         placeholder="Elegir…", label_visibility="collapsed")
-            st.text_input("Descripción de los visuales", key=K(i, field, "_desc"),
-                          disabled=S.get(K(i, field)) != "Sí", placeholder="Describe la foto, el vídeo o el GIF",
+                st.button(tr("consenso.use_value_quoted",value=cs.display_value(field, best[0]), n=best[1], m=best[2]), key=K(i, field, "_best"), on_click=pick_visual, args=(i, best[0]))
+            st.selectbox(cs.LABELS[field], list(cs.OPTIONS["visual"]), index=None, key=K(i, field),placeholder=tr("consenso.choose"),label_visibility="collapsed")
+            st.text_input(tr("consenso.visual_desc"), key=K(i, field, "_desc"),
+                          disabled=S.get(K(i, field)) != "Sí", placeholder=tr("consenso.visual_placeholder"),
                           label_visibility="collapsed")
 
         else:
             widget = st.text_area if field == "reason" else st.text_input
             kwargs = {"height": 80} if field == "reason" else {}
-            widget(cs.LABELS[field] + " final", key=K(i, field), placeholder="Escribe o elige uno",
-                   label_visibility="collapsed", **kwargs)
+            widget(cs.LABELS[field] + " final", key=K(i, field), placeholder=tr("consenso.text_placeholder"), label_visibility="collapsed", **kwargs)
             authors = [(j, n) for j, n in enumerate(names)
                        if n in t["respondents"] and t["answers"][n][field]]
             if authors:
                 bcols = st.columns(len(authors))
                 for col, (j, n) in zip(bcols, authors):
                     col.button(n, key=K(i, field, f"_pick{j}"), on_click=pick_text,
-                               args=(K(i, field), t["answers"][n][field]), help=f"Usar el texto de {n}",
+                               args=(K(i, field), t["answers"][n][field]), help=tr("consenso.use_text", name=n),
                                use_container_width=True)
 
 
@@ -250,35 +276,33 @@ def review_screen():
 
     # ---- barra lateral ----
     with st.sidebar:
-        st.markdown(f"**Consenso · {S.cs_root or 'ficheros'}**")
+        st.markdown(tr("consenso.sidebar.title", root=S.cs_root or 'ficheros'))
         st.progress((stats["agree"] + stats["resolved"]) / total if total else 0.0)
-        st.caption(f"{stats['agree']} acuerdo total · {stats['pending']} por resolver · {stats['resolved']} resueltos")
-        mode = st.radio("Mostrar", ["Todos", "Por resolver", "Resueltos"], horizontal=True, key="cs_filter")
+        st.caption(tr("consenso.sidebar.stats", agree=stats['agree'], pending=stats['pending'], resolved=stats['resolved']))
+        mode = st.radio(tr("consenso.filter.label"), [tr("consenso.filter.all"), tr("consenso.filter.pending"), tr("consenso.filter.resolved")], horizontal=True, key="cs_filter")
         with st.container(height=380):
             for i, t in enumerate(items):
                 state = cs.tweet_status(t)
-                if (mode == "Por resolver" and state != "pending") or (mode == "Resueltos" and state != "resolved"):
+                if (mode == tr("consenso.filter.pending") and state != "pending") or (mode == tr("consenso.filter.resolved") and state != "resolved"):
                     continue
-                tag = ("acuerdo total" if state == "agree" else "resuelto" if state == "resolved"
-                       else f"{cs.pending_count(t)} dif.")
+                tag = (tr("consenso.tag.agree") if state == "agree" else tr("consenso.tag.resolved") if state == "resolved"
+                       else tr("consenso.tag.pending", n=cs.pending_count(t)))
                 icon = "●" if i == cur else "✓" if state != "pending" else "○"
-                st.button(f"{icon} {t['num']} · {tag}", key=f"cs_jump_{i}", on_click=goto, args=(i,),
-                          use_container_width=True, type="primary" if i == cur else "secondary")
+                st.button(f"{icon} {t['num']} · {tag}", key=f"cs_jump_{i}", on_click=goto, args=(i,), use_container_width=True, type="primary" if i == cur else "secondary")
         st.divider()
         out_name = f"{S.cs_root + ' ' if S.cs_root else ''}merged_output_Consenso.xlsx"
-        st.download_button("Descargar Excel", data=cs.export_bytes(items, names), file_name=out_name,
-                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        st.download_button(tr("consenso.download"), data=cs.export_bytes(items, names), file_name=out_name, mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                            type="primary", use_container_width=True)
-        st.caption("Descarga el Excel de vez en cuando: si recargas la página, se pierde el progreso.")
-        if st.button("Cargar otros ficheros", use_container_width=True):
+        st.caption(tr("consenso.download_hint"))
+        if st.button(tr("consenso.load_other"), use_container_width=True):
             reset_session()
             rerun()
 
     # ---- cabecera ----
-    st.title("🧮 Consenso de anotaciones")
+    st.title(tr("consenso.title"))
     st.markdown(
-        "Anotadores: " + " ".join(chip(n, "name") for n in names)
-        + f' <span style="font-size:13px;color:#5B6470">· raíz {html.escape(S.cs_root or "—")}</span>',
+        tr("consenso.annotators") + " ".join(chip(n, "name") for n in names)
+        + f' <span style="font-size:13px;color:#5B6470">· {tr("consenso.root_label",root=html.escape(S.cs_root or "—"))}</span>',
         unsafe_allow_html=True,
     )
 
@@ -287,23 +311,23 @@ def review_screen():
     t = items[cur]
     tweet_box(t)
     state = cs.tweet_status(t)
-    st.caption({"agree": "Acuerdo total: todos los campos se han rellenado automáticamente.",
-                "pending": f"{cs.pending_count(t)} campos con diferencias por resolver.",
-                "resolved": "Resuelto."}[state])
+    st.caption({"agree": tr("consenso.state.agree"),
+                "pending": tr("consenso.state.pending",n=cs.pending_count(t)),
+                "resolved": tr("consenso.state.resolved")}[state])
 
     head = st.columns([1.5] + [1.1] * len(names) + [3.6])
-    head[0].markdown("**Campo**")
+    head[0].markdown(tr("consenso.col.field"))
     for j, n in enumerate(names):
         head[j + 1].markdown(f"**{n}**")
-    head[-1].markdown("**Resultado final**")
+    head[-1].markdown(tr("consenso.col.final"))
 
     for field in cs.FIELDS:
         with st.container(border=True):
             field_row(cur, t, field, names)
 
     b1, b2 = st.columns(2)
-    b1.button("← Anterior", on_click=goto, args=(cur - 1,), disabled=cur == 0, use_container_width=True)
-    b2.button("Resolver y siguiente →", on_click=resolve_next, type="primary", use_container_width=True)
+    b1.button(tr("common.prev"), on_click=goto, args=(cur - 1,), disabled=cur == 0, use_container_width=True)
+    b2.button(tr("consenso.resolve_next"), on_click=resolve_next, type="primary", use_container_width=True)
 
 
 # ---------------------------------------------------------------------------
