@@ -188,7 +188,7 @@ def settings_ui(saved, key_prefix="gh", default_folder="scraping", expanded=Fals
         c1, c2 = st.columns(2)
         folder = c1.text_input(tr("gh.ui.folder"), value=saved.get("github_folder", default_folder),
                                key=f"{key_prefix}_folder")
-        branch = c2.text_input(tr("gh.ui.branch"), value=saved.get("github_branch", ""),
+        branch = c2.text_input(tr("gh.ui.branch"), value=saved.get("github_branch", "data"),
                                key=f"{key_prefix}_branch")
         token_in = st.text_input(
             tr("gh.ui.token"),
