@@ -20,7 +20,8 @@ HEADERS_ES = ['Número de Indentificación',
  'Clasificación ',
  'Razonamiento ',
  'Nivel de Seguridad ',
- 'Incluye visuales? (fotos, videos, GIFs...)',
+ 'Incluye visuales?',
+ 'Descripción de los visuales',
  'Comentarios',
  None,
  None]
@@ -33,8 +34,8 @@ HEADERS_EN = ['Tweet Number',
  'Rating',
  'Reason',
  'Confidence',
- 'Additional visual media? (ie photos, videos, GIF...)',
- 'Comments',
+ 'Additional visual media?',
+ 'Additional visual media description',
  None,
  'Razonamientos (Opciones)']
 
@@ -116,19 +117,38 @@ def parse_conf(value):
 
 
 def parse_visual(value):
-    """('Yes (Video)') -> (True, 'Video'); ('Yes: foto') -> (True, 'foto'); ('No') -> (False, '')."""
-    if value is None or not str(value).strip():
+    """Normaliza valores de Visual procedentes de Excel."""
+    if value is None:
         return None, ""
+
+    # Excel puede almacenar valores booleanos reales
+    if isinstance(value, bool):
+        return value, ""
+
     text = str(value).strip()
+    if not text:
+        return None, ""
+
     low = text.lower()
+
+    if low in ("true", "1"):
+        return True, ""
+
+    if low in ("false", "0"):
+        return False, ""
+
     if low.startswith("no"):
         return False, ""
+
     if low.startswith(("yes", "sí", "si")):
         rest = re.sub(r"^(yes|sí|si)\s*", "", text, flags=re.I)
         rest = rest.strip(" :-")
+
         if rest.startswith("(") and rest.endswith(")"):
             rest = rest[1:-1]
+
         return True, rest.strip()
+
     return None, text
 
 
@@ -153,7 +173,8 @@ _COLUMN_KEYS = [
     ("rating", "clasificación"),
     ("reason", "razonamiento"),
     ("conf", "nivel de seguridad"),
-    ("visual", "incluye visuales"),
+    ("visual_has", "incluye visuales"),
+    ("visual_desc", "descripcion visuales"),
     ("comments", "comentarios"),
 ]
 REQUIRED = ["num", "text", "url", "user", "foreign", "rating", "conf"]
@@ -183,7 +204,8 @@ def read_tweets(ws, cols):
         get = lambda k: ws.cell(r, cols[k]).value if k in cols else None
         if get("num") in (None, "") and get("text") in (None, ""):
             continue
-        has, desc = parse_visual(get("visual"))
+        has = parse_yes_no(get("visual"))
+        desc = clean_text(get("visual_desc")) or ""
         t = {
             "row": r,
             "num": str(get("num") or ""),
@@ -232,7 +254,7 @@ def build_from_scraping(df):
             cell.font = Font(name=FONT_NAME, size=11 if c == 2 else 12)
             if isinstance(v, str) and v.startswith("="):
                 cell.data_type = "s"                      # un tweet que empieza por "=" no es una fórmula
-    for r, opt in enumerate(GUIDE_OPTIONS, start=3):      # guía de referencia en la columna M
+    for r, opt in enumerate(GUIDE_OPTIONS, start=3): 
         ws.cell(r, 13, opt).font = body
 
     for col, width in COL_WIDTHS.items():
@@ -307,8 +329,10 @@ def export_bytes(base_bytes, tweets):
             put("reason", clean_text(cur["reason"]))
         if cur["conf"] != orig["conf"]:
             put("conf", cur["conf"])
-        if (cur["visual_has"], cur["visual_desc"]) != (orig["visual_has"], orig["visual_desc"]):
-            put("visual", compose_visual(cur["visual_has"], cur["visual_desc"]))
+        if cur["visual_has"] != orig["visual_has"]:
+            put("visual_has", cur["visual_has"])
+        if cur["visual_desc"] != orig["visual_desc"]:
+            put("visual_desc", cur["visual_desc"])
         if cur["comments"] != orig["comments"]:
             put("comments", clean_text(cur["comments"]))
     return workbook_bytes(wb)

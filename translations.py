@@ -219,7 +219,7 @@ TEXTS = {
         "anotar.filter.all": "All",
         "anotar.filter.pending": "Pending",
         "anotar.filter.done": "Done",
-        "anotar.person": "Labeller name (for the file name)",
+        "anotar.person": "Name of labeller (for the file name)",
         "anotar.download": "Download Excel",
         "anotar.download_hint": "Download the Excel from time to time: if you reload the page, your progress is lost.",
         "anotar.load_other": "Load another file",

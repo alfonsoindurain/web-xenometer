@@ -10,12 +10,11 @@ S = st.session_state
 RATING_LABELS = ["−3", "−2", "−1", "0", "+1", "+2", "+3"]
 RATING_TO_VALUE = dict(zip(RATING_LABELS, at.RATING_VALUES))
 VALUE_TO_RATING = {v: k for k, v in RATING_TO_VALUE.items()}
-YES_NO = {"Sí": "Yes", "No": "No"}
-YES_NO_LABEL = {v: k for k, v in YES_NO.items()}
-CONF = {"Alto": "High", "Medio": "Medium", "Bajo": "Low"}
-CONF_LABEL = {v: k for k, v in CONF.items()}
 GUIDE = at.guide_by_rating()
 
+def clear_visual_desc(key):
+    if S.get(key) != "Yes":
+        S[key.replace("vis_", "visdesc_")] = ""
 
 def rerun():
     (getattr(st, "rerun", None) or st.experimental_rerun)()
@@ -23,16 +22,16 @@ def rerun():
 def is_done(t):
     if t["foreign"] is None:
         return False
-    return t["foreign"] == tr("common.no") or (t["rating"] is not None and t["conf"] is not None)
+    return t["foreign"] == "No" or (t["rating"] is not None and t["conf"] is not None)
 
 def summary_text(t):
     if not is_done(t):
         return tr("anotar.pending")
-    parts = [YES_NO_LABEL.get(t["foreign"], "")]
+    parts = [tr(f"common.{t['foreign'].lower()}")]
     if t["rating"] is not None:
         parts.append(VALUE_TO_RATING[t["rating"]])
     if t["conf"] is not None:
-        parts.append(CONF_LABEL[t["conf"]])
+        parts.append(tr(f"common.{t['conf'].lower()}"))  
     return "✓ " + " · ".join(parts)
 
 def keys_for(i):
@@ -44,9 +43,18 @@ def foreign_changed(i):
     if S.get(k["foreign"]) == "No":
         S[k["rating"]] = None
         S[k["conf"]] = None
+        S[k["vis"]] = None
+        S[k["reason"]] =  ""
+        S[k["comments"]] = ""
+        S[k["visdesc"]] = ""
 
-        S.ann_tweets[i]["rating"] = None
-        S.ann_tweets[i]["conf"] = None
+        t = S.ann_tweets[i]
+        t["rating"] = None
+        t["conf"] = None
+        t["visual_has"] = None
+        t["reason"] = ""
+        t["comments"] = ""
+        t["visual_desc"] = ""
 
 def sync(i):
     if not (0 <= i < len(S.get("ann_tweets", []))):
@@ -66,9 +74,7 @@ def sync(i):
     t["conf"] = S.get(k["conf"])
     t["reason"] = S.get(k["reason"]) or ""
     t["comments"] = S.get(k["comments"]) or ""
-
-    vis = S.get(k["vis"])
-    t["visual_has"] = True if vis == "Yes" else False if vis == "No" else None
+    t["visual_has"] = S.get(k["vis"])
     t["visual_desc"] = S.get(k["visdesc"]) or ""
 
 def seed(i):
@@ -81,12 +87,12 @@ def seed(i):
         k["conf"]: t["conf"],
         k["reason"]: t["reason"] or None,
         k["comments"]: t["comments"] or None,
-        k["vis"]: "Yes" if t["visual_has"] is True else "No" if t["visual_has"] is False else None,
+        k["vis"]: t["visual_has"] or  None,
         k["visdesc"]: t["visual_desc"] or None,
     }
 
     for key, value in values.items():
-        if key not in S and value is not None:
+        if value is not None:
             S[key] = value
 
 def goto(j):
@@ -110,6 +116,8 @@ def render_guide(selected):
                     st.markdown(tr("anotar.guide.group", rating=VALUE_TO_RATING[v],n=len(items), selected=mark))
                     st.markdown("\n".join(f"- {d}" for d in items))
 
+def save_filter():
+    S.ann_filter_saved = S["ann_filter"]
 
 _dialog = getattr(st, "dialog", None) or getattr(st, "experimental_dialog", None)
 guide_dialog = None
@@ -133,7 +141,8 @@ def upload_screen():
     up = st.file_uploader(
         tr("anotar.upload.label"),
         type=["xlsx"],
-        help=tr("anotar.upload.help")
+        help=tr("anotar.upload.help"),
+        key="ann_uploader"
     )
     if not up:
         st.info(tr("anotar.upload.prompt"))
@@ -155,7 +164,7 @@ def upload_screen():
     st.success(tr("anotar.upload.read", name=up.name, n=len(tweets), done=done))
     st.caption(tr("anotar.upload.columns", kind=origin))
 
-    keep = st.checkbox(tr("anotar.upload.keep"), value=True)
+    keep = st.checkbox(tr("anotar.upload.keep"), value=True, key="ann_keep")
 
     if st.button(tr("anotar.upload.start"), type="primary"):
         if not keep:
@@ -165,7 +174,6 @@ def upload_screen():
         pending = next((i for i, t in enumerate(tweets) if not is_done(t)), 0)
         S.ann_tweets, S.ann_base, S.ann_name, S.ann_cur = tweets, base, up.name, pending
         rerun()
-
 
 # ---------------------------------------------------------------------------
 # Pantalla 2: anotar
@@ -182,16 +190,6 @@ def tweet_box(t):
         unsafe_allow_html=True,
     )
 
-
-def summary_card(i):
-    t = S.ann_tweets[i]
-    with st.container(border=True):
-        c1, c2 = st.columns([4, 2])
-        preview = t["text"].replace("\n", " ")
-        c1.markdown(f"**{t['num']}** · @{t['user']} · {preview[:70]}{'…' if len(preview) > 70 else ''}")
-        c2.markdown(summary_text(t))
-
-
 def annotate_screen():
     tweets = S.ann_tweets
     total = len(tweets)
@@ -204,15 +202,32 @@ def annotate_screen():
         st.markdown(f"**{S.ann_name}**")
         st.progress(done / total if total else 0.0)
         st.caption(tr("anotar.sidebar.progress",done=done, total=total))
-        mode = st.radio(tr("anotar.filter.label"), [tr("anotar.filter.all"), tr("anotar.filter.pending"), tr("anotar.filter.done")], horizontal=True, key="ann_filter")
+        if "ann_filter_saved" not in S:
+            S.ann_filter_saved = "all"
+        S["ann_filter"] = S.ann_filter_saved 
+        mode = st.radio(tr("anotar.filter.label"), ["all", "pending", "done"],
+                format_func=lambda v: tr(f"anotar.filter.{v}"), horizontal=True, key="ann_filter", on_change=save_filter)
+
+        BG     = {"done": "#D1F8C1FF", "pending": "#FCD3806C"}
+        BORDER = {"done": "#0F5C2F", "pending": "#FCD3806C"}
+
+        
+        
         with st.container(height=380):
+            css = []
             for i, t in enumerate(tweets):
                 finished = is_done(t)
-                if (mode == tr("anotar.filter.pending") and finished) or (mode == tr("anotar.filter.done") and not finished):
+                if (mode == "pending" and finished) or (mode == "done" and not finished):
                     continue
                 icon = "●" if i == cur else "✓" if finished else "○"
                 st.button(f"{icon} {t['num']} · @{t['user']}", key=f"jump_{i}", on_click=goto, args=(i,),
-                          use_container_width=True, type="primary" if i == cur else "secondary")
+                        use_container_width=True, type="primary" if i == cur else "secondary")
+                if i != cur:
+                    state = "done" if finished else "pending"
+                    css.append(f".st-key-jump_{i} button{{background:{BG[state]};"
+                            f"border-color:{BORDER[state]};color:#1B1F23}}")
+        
+        st.markdown("<style>" + "".join(css) + "</style>", unsafe_allow_html=True)
         st.divider()
 
         m = re.match(r"^(T\d+_R\d+)_?(.*?)(\.xlsx)?$", S.ann_name, flags=re.I)
@@ -231,9 +246,6 @@ def annotate_screen():
 
     st.title(tr("anotar.title"))
 
-    if cur > 0:
-        summary_card(cur - 1)
-
     # ---- tarjeta actual ----
     seed(cur)
     k = keys_for(cur)
@@ -244,9 +256,9 @@ def annotate_screen():
         c1, c2 = st.columns(2)
         c1.radio(tr("anotar.foreign"), ["Yes", "No"], format_func=lambda v: tr(f"common.{v.lower()}"),horizontal=True, index=None, key=k["foreign"],on_change=foreign_changed,args=(cur,))
 
-        c2.radio(tr("anotar.conf"), ["High", "Medium", "Low"], format_func=lambda v: tr(f"common.{v.lower()}"), horizontal=True, index=None, key=k["conf"])
+        c2.radio(tr("anotar.conf"), ["High", "Medium", "Low"], format_func=lambda v: tr(f"common.{v.lower()}"), disabled=S.get(k["foreign"]) != "Yes", horizontal=True, index=None, key=k["conf"])
 
-        st.radio(tr("anotar.rating"), RATING_LABELS, horizontal=True, index=None, key=k["rating"])
+        st.radio(tr("anotar.rating"), RATING_LABELS, horizontal=True, index=None, key=k["rating"], disabled=S.get(k["foreign"]) != "Yes")
         selected = RATING_TO_VALUE.get(S.get(k["rating"]))
         h1, h2 = st.columns([3, 1])
         if selected is None:
@@ -263,20 +275,18 @@ def annotate_screen():
                 render_guide(selected)
 
         r1, r2 = st.columns(2)
-        r1.text_area(tr("anotar.reason"), key=k["reason"], height=100)
-        r2.text_area(tr("anotar.comments"), key=k["comments"], height=100)
+        r1.text_area(tr("anotar.reason"), key=k["reason"], height=100, disabled=S.get(k["foreign"]) != "Yes")
+        r2.text_area(tr("anotar.comments"), key=k["comments"], height=100, disabled=S.get(k["foreign"]) != "Yes")
 
         v1, v2 = st.columns([1, 2])
-        v1.radio(tr("anotar.visual"), ["Yes", "No"], format_func=lambda v: tr(f"common.{v.lower()}"), horizontal=True, index=None, key=k["vis"])
-        v2.text_input(tr("anotar.visual_desc"), key=k["visdesc"], disabled=S.get(k["vis"]) != tr("common.yes"), placeholder=tr("anotar.visual_placeholder"))
+        v1.radio(tr("anotar.visual"), ["Yes", "No"], format_func=lambda v: tr(f"common.{v.lower()}"), horizontal=True, index=None, key=k["vis"],disabled=S.get(k["foreign"]) != "Yes", on_change=clear_visual_desc, args=(k["vis"],))
+
+        v2.text_input(tr("anotar.visual_desc"), key=k["visdesc"], disabled=S.get(k["vis"]) != "Yes", placeholder=tr("anotar.visual_placeholder"))
 
         b1, b2 = st.columns(2)
         b1.button(tr("common.prev"), on_click=goto, args=(cur - 1,), disabled=cur == 0, use_container_width=True)
         b2.button(tr("anotar.next"), on_click=goto, args=(cur + 1,), disabled=cur >= total - 1,
                   type="primary", use_container_width=True)
-
-    if cur < total - 1:
-        summary_card(cur + 1)
 
 
 # ---------------------------------------------------------------------------

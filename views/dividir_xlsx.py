@@ -34,7 +34,8 @@ def to_xlsx_bytes(df):
         "Clasificación":"Rating",
         "Razonamiento":"Reason", 
         "Nivel de Seguridad":"Confidence", 
-        "Incluye visuales? (fotos, videos, GIFs...)": "Additional visual media? (ie photos, videos, GIF...)", 
+        'Incluye visuales?':'Additional visual media?',
+        'Descripción de los visuales':'Additional visual media description',
         "Comentarios":"Comments"
     }
 
@@ -61,7 +62,8 @@ if uploaded_file:
         df["Clasificación"] = ""
         df["Razonamiento"] = ""
         df["Nivel de Seguridad"] = ""
-        df["Incluye visuales? (fotos, videos, GIFs...)"] = ""
+        df["Incluye visuales?"] = ""
+        df["Descripción de los visuales"] = ""
         df["Comentarios"] = ""       
 
     except Exception as e:
