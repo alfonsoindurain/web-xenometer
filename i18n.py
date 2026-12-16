@@ -3,6 +3,8 @@ import streamlit as st
 
 from translations import DEFAULT_LANG, LANGUAGES, TEXTS
 
+BG     = {"done": "#D1F8C1FF", "pending": "#FCD3806C"}
+BORDER = {"done": "#0F5C2F", "pending": "#FCD3806C"}
 
 def language_selector():
     st.sidebar.radio("🌐", list(LANGUAGES), format_func=LANGUAGES.get, key="lang", horizontal=True)
