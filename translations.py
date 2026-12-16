@@ -127,6 +127,7 @@ TEXTS = {
         "consenso.field.rating": "Clasificación",
         "consenso.field.conf": "Nivel de seguridad",
         "consenso.field.visual": "¿Incluye visuales?",
+        "consenso.field.visual_desc": "Descripción visuales",
         "consenso.field.reason": "Razonamiento",
         "consenso.field.comments": "Comentarios",
         "consenso.chip.agree": "Acuerdo {k}/{n}",
@@ -140,6 +141,11 @@ TEXTS = {
         "consenso.use_text": "Usar el texto de {name}",
         "consenso.final_label": "{field} final",
         "consenso.resolve_next": "Resolver y siguiente →",
+        "consenso.locked": "Bloqueado por no estar relacionado con el extranjero",
+        "consenso.edit":"Editar",
+        "consenso.edit_help": "Cambiar este valor aunque haya acuerdo",
+        "consenso.col.edit": "Editar",
+        "consenso.chip.edit": "Editando",
 
         # Guía de clasificación: varias descripciones por valor
         "guide.-3":
@@ -282,6 +288,7 @@ TEXTS = {
         "consenso.field.rating": "Rating",
         "consenso.field.conf": "Confidence level",
         "consenso.field.visual": "Includes visuals?",
+        "consenso.field.visual_desc": "Visuals description",
         "consenso.field.reason": "Reasoning",
         "consenso.field.comments": "Comments",
         "consenso.chip.agree": "Agreement {k}/{n}",
@@ -295,6 +302,11 @@ TEXTS = {
         "consenso.use_text": "Use {name}'s text",
         "consenso.final_label": "Final {field}",
         "consenso.resolve_next": "Resolve and next →",
+        "consenso.locked": "Locked due to not being foreign related",
+        "consenso.edit":"Edit",
+        "consenso.edit_help": "Change this value even though annotators agree",
+        "consenso.col.edit": "Edit",
+        "consenso.chip.edit": "Editing",
 
         # Guía de clasificación: varias descripciones por valor
         "guide.-3": 
