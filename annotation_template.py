@@ -188,10 +188,6 @@ def locate_columns(ws):
             continue
         head = str(head).strip().lower()
         for key, prefix in _COLUMN_KEYS:
-            print(head)
-            print(prefix)
-            print(key)
-            print(head.startswith(prefix))
             if key not in cols and head.startswith(prefix):
                 cols[key] = c
     return cols
@@ -320,7 +316,6 @@ def export_bytes(base_bytes, tweets):
     cols = locate_columns(ws)
     for t in tweets:
         cur, orig, r = editable_values(t), t["orig"], t["row"]
-        print(cols)  
         def put(key, value):
             if key in cols:
                 ws.cell(r, cols[key]).value = value
