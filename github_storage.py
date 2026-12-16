@@ -14,6 +14,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date
+from i18n import tr
 
 API_BASE = "https://api.github.com"
 API_VERSION = "2022-11-28"
@@ -32,23 +33,21 @@ class GitHubError(Exception):
 # ---------------------------------------------------------------------------
 
 def parse_repo(repo):
-    """Acepta 'usuario/repo' o una URL de GitHub y devuelve 'usuario/repo'."""
     repo = (repo or "").strip()
     repo = re.sub(r"^https?://github\.com/", "", repo)
     repo = re.sub(r"\.git$", "", repo).strip("/")
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
-        raise ValueError("El repositorio debe tener el formato usuario/repositorio.")
+        raise ValueError(tr("gh.err.repo_format"))
     return repo
 
 
 def _friendly(status, message):
     if status == 401:
-        return "Token no válido o caducado (401)."
+        return tr("gh.err.401")
     if status == 403:
-        return f"Sin permiso o límite de uso alcanzado (403): {message}"
+        return tr("gh.err.403", message=message)
     if status == 404:
-        return ("Repositorio no encontrado (404). Comprueba el nombre y que el token "
-                "tenga acceso a ese repositorio con permiso de escritura en Contents.")
+        return tr("gh.err.404")
     return f"{message} ({status})" if status else message
 
 
@@ -79,7 +78,7 @@ def _request_urllib(method, url, token, payload=None):
     except urllib.error.HTTPError as e:
         raise _parse_error(e.code, e.read().decode("utf-8", "replace"))
     except urllib.error.URLError as e:
-        raise GitHubError(0, f"No se pudo conectar con GitHub: {e.reason}")
+        raise GitHubError(0, tr("gh.err.connect", reason=e.reason))
 
 
 def _request_browser(method, url, token, payload=None):
@@ -100,9 +99,7 @@ def _request_browser(method, url, token, payload=None):
     try:
         xhr.send(body)
     except Exception:
-        raise GitHubError(
-            0, "No se pudo conectar con GitHub (¿sin red, bloqueador de contenido o CORS?)."
-        )
+        raise GitHubError(0, tr("gh.err.connect_browser"))
 
     status = int(xhr.status)
     text = str(xhr.responseText or "")
@@ -126,15 +123,11 @@ def check_repo(token, repo, require_private=True):
         raise GitHubError(e.status, _friendly(e.status, str(e)))
 
     if require_private and not info.get("private", False):
-        raise GitHubError(
-            0,
-            "El repositorio es PÚBLICO: no se subirá nada. Usa un repositorio privado "
-            "solo para datos."
-        )
+        raise GitHubError(0, tr("gh.err.public"))
 
     perms = info.get("permissions")
     if isinstance(perms, dict) and not (perms.get("push") or perms.get("admin")):
-        raise GitHubError(0, "El token no tiene permiso de escritura en este repositorio.")
+        raise GitHubError(0, tr("gh.err.no_write"))
 
     return info
 
@@ -145,8 +138,8 @@ def upload_file(token, repo, path, content: bytes, message, branch=None):
     path = path.replace("\\", "/").strip("/")
 
     if len(content) > MAX_BYTES:
-        raise GitHubError(0, f"{path} pesa {len(content) / 1e6:.0f} MB: supera el límite de "
-                             f"{MAX_BYTES // (1024 * 1024)} MB para subir por la API.")
+        raise GitHubError(0, tr("gh.err.too_big", path=path, mb=f"{len(content) / 1e6:.0f}",
+                            limit=MAX_BYTES // (1024 * 1024)))
 
     url = f"{API_BASE}/repos/{repo}/contents/{urllib.parse.quote(path, safe='/')}"
     payload = {"message": message, "content": base64.b64encode(content).decode("ascii")}
@@ -175,38 +168,32 @@ def upload_file(token, repo, path, content: bytes, message, branch=None):
 # ---------------------------------------------------------------------------
 
 def settings_ui(saved, key_prefix="gh", default_folder="scraping", expanded=False, auto=True):
-    """Bloque de ajustes en Streamlit. Devuelve un dict con la configuración."""
     import streamlit as st
 
-    with st.expander("☁️ Guardar copia en GitHub (repositorio privado)", expanded=expanded):
+    with st.expander(tr("gh.ui.title"), expanded=expanded):
         if auto:
             enabled = st.checkbox(
-                "Subir automáticamente los resultados al terminar",
+                tr("gh.ui.auto"),
                 value=bool(saved.get("github_enabled", False)),
                 key=f"{key_prefix}_enabled",
             )
         else:
-            enabled=True
+            enabled = True
         repo = st.text_input(
-            "Repositorio de datos (usuario/repositorio)",
+            tr("gh.ui.repo"),
             value=saved.get("github_repo", ""),
-            help="Usa un repositorio PRIVADO distinto al de la web. Si es público, no se sube nada.",
+            help=tr("gh.ui.repo_help"),
             key=f"{key_prefix}_repo",
         )
         c1, c2 = st.columns(2)
-        folder = c1.text_input("Carpeta dentro del repo", value=saved.get("github_folder", default_folder),
+        folder = c1.text_input(tr("gh.ui.folder"), value=saved.get("github_folder", default_folder),
                                key=f"{key_prefix}_folder")
-        branch = c2.text_input("Rama (vacío = la principal)", value=saved.get("github_branch", ""),
+        branch = c2.text_input(tr("gh.ui.branch"), value=saved.get("github_branch", ""),
                                key=f"{key_prefix}_branch")
         token_in = st.text_input(
-            "Token de acceso",
+            tr("gh.ui.token"),
             type="password",
-            help=(
-                "Token de acceso fino con permiso de escritura en «Contents», limitado a ese repo. "
-                + ("Solo se guarda en memoria durante esta sesión: tendrás que pegarlo cada vez."
-                   if IN_BROWSER else
-                   "También puede ir en scraper_config.json (github_token) o en la variable GITHUB_TOKEN.")
-            ),
+            help=tr("gh.ui.token_help_browser" if IN_BROWSER else "gh.ui.token_help_local"),
             key=f"{key_prefix}_token",
         )
 
@@ -218,10 +205,10 @@ def settings_ui(saved, key_prefix="gh", default_folder="scraping", expanded=Fals
             "token": token_in.strip() or saved.get("github_token") or os.environ.get("GITHUB_TOKEN", ""),
         }
 
-        if st.button("Probar conexión", key=f"{key_prefix}_test"):
+        if st.button(tr("gh.ui.test"), key=f"{key_prefix}_test"):
             try:
                 info = preflight(settings, need_enabled=False)
-                st.success(f"Conexión correcta con {info['full_name']} (privado).")
+                st.success(tr("gh.ui.test_ok", name=info["full_name"]))
             except Exception as e:
                 st.error(str(e))
 
@@ -233,7 +220,7 @@ def preflight(settings, need_enabled=True):
     if need_enabled and not settings["enabled"]:
         return None
     if not settings["token"]:
-        raise ValueError("Falta el token de GitHub (campo, scraper_config.json o variable GITHUB_TOKEN).")
+        raise ValueError(tr("gh.err.no_token"))
     return check_repo(settings["token"], settings["repo"], require_private=True)
 
 
@@ -251,7 +238,7 @@ def push_files(settings, items, log=print, use_date=True):
             settings["token"], settings["repo"], remote_path, content,
             message=f"Añade {name}", branch=settings["branch"],
         )
-        log(f"Subido: {remote_path}")
+        log(tr("gh.log.uploaded", path=remote_path))
         pushed.append((remote_path, url))
 
     return pushed
