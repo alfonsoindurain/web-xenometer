@@ -9,10 +9,6 @@ st.set_page_config(
 language_selector()
 
 pages = [
-    # st.Page("views/json2xlsx.py", title="JSON2XLSX", icon="🐦", default=True),
-    # st.Page("views/unir_xlsx.py", title="Unir XLSX", icon="🧩"),
-    st.Page("views/scraping_x_chrome.py", title=tr("nav.scraping_x"), icon="🌐"),
-    st.Page("views/dividir_xlsx.py", title=tr("nav.dividir"), icon="✂️"),
     st.Page("views/anotar_xlsx.py", title=tr("nav.anotar"), icon="📝"),
     st.Page("views/consenso_xlsx.py", title=tr("nav.consenso"), icon="🧮"),
     st.Page("views/uploader.py", title=tr("nav.uploader"), icon="📝"),
