@@ -174,7 +174,7 @@ _COLUMN_KEYS = [
     ("reason", "razonamiento"),
     ("conf", "nivel de seguridad"),
     ("visual_has", "incluye visuales"),
-    ("visual_desc", "descripcion visuales"),
+    ("visual_desc", "descripción de los visuales"),
     ("comments", "comentarios"),
 ]
 REQUIRED = ["num", "text", "url", "user", "foreign", "rating", "conf"]
@@ -188,6 +188,10 @@ def locate_columns(ws):
             continue
         head = str(head).strip().lower()
         for key, prefix in _COLUMN_KEYS:
+            print(head)
+            print(prefix)
+            print(key)
+            print(head.startswith(prefix))
             if key not in cols and head.startswith(prefix):
                 cols[key] = c
     return cols
@@ -316,11 +320,10 @@ def export_bytes(base_bytes, tweets):
     cols = locate_columns(ws)
     for t in tweets:
         cur, orig, r = editable_values(t), t["orig"], t["row"]
-
+        print(cols)  
         def put(key, value):
             if key in cols:
                 ws.cell(r, cols[key]).value = value
-
         if cur["foreign"] != orig["foreign"]:
             put("foreign", cur["foreign"])
         if cur["rating"] != orig["rating"]:
@@ -332,7 +335,7 @@ def export_bytes(base_bytes, tweets):
         if cur["visual_has"] != orig["visual_has"]:
             put("visual_has", cur["visual_has"])
         if cur["visual_desc"] != orig["visual_desc"]:
-            put("visual_desc", cur["visual_desc"])
+            put("visual_desc", clean_text(cur["visual_desc"]))
         if cur["comments"] != orig["comments"]:
             put("comments", clean_text(cur["comments"]))
     return workbook_bytes(wb)

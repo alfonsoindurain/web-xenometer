@@ -12,6 +12,10 @@ RATING_TO_VALUE = dict(zip(RATING_LABELS, at.RATING_VALUES))
 VALUE_TO_RATING = {v: k for k, v in RATING_TO_VALUE.items()}
 GUIDE = at.guide_by_rating()
 
+BG     = {"done": "#D1F8C1FF", "pending": "#FCD3806C"}
+BORDER = {"done": "#0F5C2F", "pending": "#FCD3806C"}
+
+
 def clear_visual_desc(key):
     if S.get(key) != "Yes":
         S[key.replace("vis_", "visdesc_")] = ""
@@ -208,11 +212,6 @@ def annotate_screen():
         mode = st.radio(tr("anotar.filter.label"), ["all", "pending", "done"],
                 format_func=lambda v: tr(f"anotar.filter.{v}"), horizontal=True, key="ann_filter", on_change=save_filter)
 
-        BG     = {"done": "#D1F8C1FF", "pending": "#FCD3806C"}
-        BORDER = {"done": "#0F5C2F", "pending": "#FCD3806C"}
-
-        
-        
         with st.container(height=380):
             css = []
             for i, t in enumerate(tweets):
