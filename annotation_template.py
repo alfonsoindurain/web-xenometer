@@ -204,7 +204,7 @@ def read_tweets(ws, cols):
         get = lambda k: ws.cell(r, cols[k]).value if k in cols else None
         if get("num") in (None, "") and get("text") in (None, ""):
             continue
-        has = parse_yes_no(get("visual"))
+        has = parse_yes_no(get("visual_has"))
         desc = clean_text(get("visual_desc")) or ""
         t = {
             "row": r,
@@ -221,7 +221,7 @@ def read_tweets(ws, cols):
             "comments": clean_text(get("comments")) or "",
             "raw": {k: get(k) for k in ("foreign", "rating", "reason", "conf", "visual", "comments")},
         }
-        t["orig"] = editable_values(t)          # para no tocar celdas que no se editan
+        t["orig"] = editable_values(t)
         tweets.append(t)
     return tweets
 
