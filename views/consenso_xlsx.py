@@ -3,9 +3,8 @@ import html
 import pandas as pd
 import streamlit as st
 
-import annotation_template as at
 import consensus as cs
-from i18n import tr
+from i18n import tr, BG, BORDER
 
 S = st.session_state
 
@@ -15,6 +14,30 @@ CHIP = {
     "name": "background:#EEF1F5;color:#1B1F23",
 }
 
+LABELS = {
+    "foreign": tr("consenso.field.foreign"),
+    "rating": tr("consenso.field.rating"),
+    "conf": tr("consenso.field.conf"),
+    "visual_has": tr("consenso.field.visual"),
+    "visual_desc": tr("consenso.field.visual_desc"),
+    "reason": tr("consenso.field.reason"),
+    "comments": tr("consenso.field.comments"),
+}
+
+OPT = {
+    "foreign":{"Yes":tr("common.yes"), "No":tr("common.no")},
+    "conf":{"High":tr("common.high"), "Medium":tr("common.medium"), "Low":tr("common.low")},
+    "visual_has":{"Yes":tr("common.yes"), "No":tr("common.no")}
+}
+
+def help_icon(text):
+    return (
+        f'<div title="{html.escape(text, quote=True)}" '
+        'style="display:flex;align-items:center;justify-content:center;'
+        'width:18px;height:18px;margin:0;border-radius:50%;'
+        'background:#EEF1F5;color:#5B6470;font-size:12px;font-weight:600;'
+        'cursor:help;transform:translateY(-7px)">?</div>'
+    )
 
 def rerun():
     (getattr(st, "rerun", None) or st.experimental_rerun)()
@@ -46,76 +69,57 @@ def option_label(field, value):
 # ---------------------------------------------------------------------------
 # Estado: copiar valores entre los widgets y los tweets
 # ---------------------------------------------------------------------------
+
 def sync(i):
-    """Guarda en el tweet i lo que hay en sus widgets (solo los campos con diferencias)."""
     items = S.get("cs_items", [])
     if not (0 <= i < len(items)):
         return
     t = items[i]
-    conflicts = cs.conflict_fields(t)
-    if not any(K(i, f) in S for f in conflicts):          # ese tweet no está pintado
-        return
-    for f in conflicts:
-        if f in ("foreign", "rating", "conf"):
-            t["final"][f] = S.get(K(i, f))
-        elif f == "visual":
-            has = S.get(K(i, "visual")) == "Yes"
-            t["final"]["visual"] = at.compose_visual(
-                has,
-                S.get(K(i, "visual", "_desc")) or ""
-            )
-        else:
-            t["final"][f] = S.get(K(i, f)) or None
+    for f in cs.editable_fields(t):
+        if K(i, f) not in S:
+            continue
+        v = S[K(i, f)]
+        t["final"][f] = v if f in ("foreign", "rating", "conf", "visual_has") else (v or None)
 
 
 def seed(i):
     t = S.cs_items[i]
-    for f in cs.conflict_fields(t):
+    for f in cs.FIELDS:
+        if t["status"][f] == "agree":
+            S[K(i, f, "_edit")] = bool(t["edit"].get(f))   # el checkbox refleja el estado guardado
+    for f in cs.editable_fields(t):
         v = t["final"][f]
-        if v is None:
-            continue
-        if f in ("foreign", "rating", "conf"):
-            if K(i, f) not in S:
-                S[K(i, f)] = v
-        elif f == "visual":
-            has, desc = at.parse_visual(v)
-            if K(i, f) not in S and has is not None:
-                S[K(i, f)] = "Yes" if has else "No"
-            if K(i, f, "_desc") not in S and desc:
-                S[K(i, f, "_desc")] = desc
-        elif K(i, f) not in S:
+        if v is not None:
             S[K(i, f)] = v
 
+def toggle_edit(i, field):
+    t = S.cs_items[i]
+    on = bool(S[K(i, field, "_edit")])
+    t["edit"][field] = on
+    if not on:
+        t["final"][field] = cs.agreed_value(t, field)   # vuelve al valor acordado
 
 def goto(j):
     sync(S.cs_cur)
     S.cs_cur = max(0, min(j, len(S.cs_items) - 1))
-
 
 def resolve_next():
     sync(S.cs_cur)
     S.cs_items[S.cs_cur]["ack"] = True
     goto(S.cs_cur + 1)
 
-
 def pick_value(key, label):
     S[key] = label
-
 
 def pick_text(key, text):
     S[key] = text
 
-
 def pick_visual(i, value):
-    has, desc = at.parse_visual(value)
-    S[K(i, "visual")] = "Yes" if has else "No"
-    S[K(i, "visual", "_desc")] = desc
-
+    S[K(i, "visual_has")] = value 
 
 def reset_session():
     for key in [k for k in S.keys() if k.startswith("cs_")]:
         del S[key]
-
 
 # ---------------------------------------------------------------------------
 # Pantalla 1: subir los ficheros
@@ -185,15 +189,16 @@ def tweet_box(t):
 
 def cell_html(field, value, odd):
     text = html.escape(cs.display_value(field, value)).replace("\n", "<br>")
-    size = "13px" if field in cs.TEXT or field == "visual" else "14px"
+    size = "13px" if field in cs.TEXT or field == "visual_ha" else "14px"
     style = "background:#FFF1D6;color:#6B3F00;padding:2px 8px;border-radius:6px;" if odd else ""
     return f'<div style="display:inline-block;font-size:{size};{style}">{text}</div>'
 
 
 def field_row(i, t, field, names):
-    cols = st.columns([1.5] + [1.1] * len(names) + [3.6])
-    cols[0].markdown(f"**{cs.LABELS[field]}**")
+    cols = st.columns([1.5] + [1.1] * len(names) + [3.6, 0.7])
+    cols[0].markdown(f"**{LABELS[field]}**")
     conflict = t["status"][field] == "conflict"
+    editing = cs.is_editing(t, field)
     best = cs.plurality(t, field) if conflict else None
     best_key = cs.cmp_key(field, best[0]) if best else None
 
@@ -201,16 +206,31 @@ def field_row(i, t, field, names):
         if n not in t["respondents"]:
             cols[j + 1].markdown("—")
             continue
-
-        if field in ("foreign", "conf", "visual"):
-            value = cs.OPT[field].get(t["answers"][n][field],None)
-        else:
-            value = t["answers"][n][field]
+        value = t["answers"][n][field]
         odd = conflict and (best_key is None or cs.cmp_key(field, value) != best_key)
         cols[j + 1].markdown(cell_html(field, value, odd), unsafe_allow_html=True)
 
-    with cols[-1]:
-        if not conflict:
+    if not conflict and not cs.is_locked(t, field):
+        c_chk, c_help, _ = cols[-1].columns([1, 1, 4], vertical_alignment="center", gap="small")
+        c_chk.checkbox(
+            tr("consenso.edit"),
+            key=K(i, field, "_edit"),
+            on_change=toggle_edit,
+            args=(i, field),
+            label_visibility="collapsed",
+        )
+        c_help.markdown(help_icon(tr("consenso.edit_help")), unsafe_allow_html=True)
+
+    with cols[-2]:
+        if cs.is_locked(t, field):
+            st.markdown(
+                '<div style="background:#EEF1F5;color:#5B6470;padding:6px 10px;'
+                'border-radius:8px;font-size:13px">— '
+                f'{tr("consenso.locked")}</div>',
+                unsafe_allow_html=True,
+            )
+            return
+        if not editing:
             value = t["final"][field]
             if value is None:
                 st.markdown("—")
@@ -223,9 +243,14 @@ def field_row(i, t, field, names):
                 )
             return
 
+        if conflict:
+            st.markdown(chip(tr("consenso.chip.diff"), "dif"), unsafe_allow_html=True)
+        else:
+            st.markdown(chip(tr("consenso.chip.edit"), "name"), unsafe_allow_html=True)
+
         st.markdown(chip(tr("consenso.chip.diff"), "dif"), unsafe_allow_html=True)
 
-        if field in ("foreign", "rating", "conf"):
+        if field in ("foreign", "conf"):
             if best:
                 label = option_label(field, best[0])
                 st.button(
@@ -238,16 +263,37 @@ def field_row(i, t, field, names):
             options = list(cs.OPTIONS[field].values())
 
             st.selectbox(
-                cs.LABELS[field],
+                LABELS[field],
                 options,
                 index=None,
                 key=K(i, field),
-                format_func=lambda value: option_label(field, value),
+                format_func=lambda v: tr(f"common.{v.lower()}"),
                 placeholder=tr("consenso.choose"),
                 label_visibility="collapsed"
             )
 
-        elif field == "visual":
+        elif field == "rating":
+            if best:
+                label = option_label(field, best[0])
+                st.button(
+                    f"{tr('consenso.use_value', value=label, n=best[1], m=best[2])}",
+                    key=K(i, field, "_best"),
+                    on_click=pick_value,
+                    args=(K(i, field), best[0])
+                )
+
+            options = list(cs.OPTIONS[field].values())
+
+            st.selectbox(
+                LABELS[field],
+                options,
+                index=None,
+                key=K(i, field),
+                placeholder=tr("consenso.choose"),
+                label_visibility="collapsed"
+            )
+
+        elif field == "visual_has":
             if best:
                 st.button(
                     tr("consenso.use_value",value=cs.display_value(field, best[0]), n=best[1], m=best[2]),
@@ -257,8 +303,8 @@ def field_row(i, t, field, names):
                 )
 
             st.selectbox(
-                cs.LABELS[field],
-                ["Yes", "No"],
+                LABELS[field],
+                options=["Yes", "No"],
                 index=None,
                 key=K(i, field),
                 format_func=lambda value: (
@@ -269,18 +315,10 @@ def field_row(i, t, field, names):
                 label_visibility="collapsed"
             )
 
-            st.text_input(
-                tr("consenso.visual_description"),
-                key=K(i, field, "_desc"),
-                disabled=S.get(K(i, field)) != "Yes",
-                placeholder=tr("consenso.visual_placeholder"),
-                label_visibility="collapsed"
-            )
-
         else:
             widget = st.text_area if field == "reason" else st.text_input
             kwargs = {"height": 80} if field == "reason" else {}
-            widget(cs.LABELS[field] + " final", key=K(i, field), placeholder=tr("consenso.text_placeholder"), label_visibility="collapsed", **kwargs)
+            widget(LABELS[field] + " final", key=K(i, field), placeholder=tr("consenso.text_placeholder"), label_visibility="collapsed", **kwargs)
             authors = [(j, n) for j, n in enumerate(names)
                        if n in t["respondents"] and t["answers"][n][field]]
             if authors:
@@ -304,7 +342,8 @@ def review_screen():
         st.progress((stats["agree"] + stats["resolved"]) / total if total else 0.0)
         st.caption(tr("consenso.sidebar.stats", agree=stats['agree'], pending=stats['pending'], resolved=stats['resolved']))
         mode = st.radio(tr("consenso.filter.label"), [tr("consenso.filter.all"), tr("consenso.filter.pending"), tr("consenso.filter.resolved")], horizontal=True, key="cs_filter")
-        with st.container(height=380):
+        with st.container(height=300):
+            css = []
             for i, t in enumerate(items):
                 state = cs.tweet_status(t)
                 if (mode == tr("consenso.filter.pending") and state != "pending") or (mode == tr("consenso.filter.resolved") and state != "resolved"):
@@ -313,6 +352,13 @@ def review_screen():
                        else tr("consenso.tag.pending", n=cs.pending_count(t)))
                 icon = "●" if i == cur else "✓" if state != "pending" else "○"
                 st.button(f"{icon} {t['num']} · {tag}", key=f"cs_jump_{i}", on_click=goto, args=(i,), use_container_width=True, type="primary" if i == cur else "secondary")
+
+                if i != cur:
+                    state = "done" if state in ("resolved", "agree") else "pending"
+                    css.append(f".st-key-cs_jump_{i} button{{background:{BG[state]};"
+                                            f"border-color:{BORDER[state]};color:#1B1F23}}")
+
+        st.markdown("<style>" + "".join(css) + "</style>", unsafe_allow_html=True)
         st.divider()
         out_name = f"{S.cs_root + ' ' if S.cs_root else ''}merged_output_Consenso.xlsx"
         st.download_button(tr("consenso.download"), data=cs.export_bytes(items, names), file_name=out_name, mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -339,11 +385,12 @@ def review_screen():
                 "pending": tr("consenso.state.pending",n=cs.pending_count(t)),
                 "resolved": tr("consenso.state.resolved")}[state])
 
-    head = st.columns([1.5] + [1.1] * len(names) + [3.6])
+    head = st.columns([1.5] + [1.1] * len(names) + [3.6, 0.7])
     head[0].markdown(tr("consenso.col.field"))
     for j, n in enumerate(names):
         head[j + 1].markdown(f"**{n}**")
-    head[-1].markdown(tr("consenso.col.final"))
+    head[-2].markdown(tr("consenso.col.final"))
+    head[-1].markdown(tr("consenso.col.edit"))
 
     for field in cs.FIELDS:
         with st.container(border=True):
