@@ -1,6 +1,6 @@
 import html
 import re
-from i18n import tr
+from i18n import tr, BG, BORDER
 import streamlit as st
 
 import annotation_template as at
@@ -12,9 +12,14 @@ RATING_TO_VALUE = dict(zip(RATING_LABELS, at.RATING_VALUES))
 VALUE_TO_RATING = {v: k for k, v in RATING_TO_VALUE.items()}
 GUIDE = at.guide_by_rating()
 
-BG     = {"done": "#D1F8C1FF", "pending": "#FCD3806C"}
-BORDER = {"done": "#0F5C2F", "pending": "#FCD3806C"}
-
+def export_tweets(tweets):
+    out = []
+    for t in tweets:
+        if t["foreign"] == "No":
+            t = {**t, "rating": None, "conf": None, "visual_has": None,
+                 "reason": "", "visual_desc": ""}
+        out.append(t)
+    return out
 
 def clear_visual_desc(key):
     if S.get(key) != "Yes":
@@ -41,45 +46,26 @@ def summary_text(t):
 def keys_for(i):
     return {k: f"{k}_{i}" for k in ("foreign", "rating", "conf", "reason", "comments", "vis", "visdesc")}
 
-def foreign_changed(i):
-    k = keys_for(i)
-
-    if S.get(k["foreign"]) == "No":
-        S[k["rating"]] = None
-        S[k["conf"]] = None
-        S[k["vis"]] = None
-        S[k["reason"]] =  ""
-        S[k["comments"]] = ""
-        S[k["visdesc"]] = ""
-
-        t = S.ann_tweets[i]
-        t["rating"] = None
-        t["conf"] = None
-        t["visual_has"] = None
-        t["reason"] = ""
-        t["comments"] = ""
-        t["visual_desc"] = ""
-
 def sync(i):
     if not (0 <= i < len(S.get("ann_tweets", []))):
         return
 
     k = keys_for(i)
-
     if k["foreign"] not in S:
         return
 
     t = S.ann_tweets[i]
-
-    raw_rating = S.get(k["rating"])
-    converted_rating = RATING_TO_VALUE.get(raw_rating)
     t["foreign"] = S.get(k["foreign"])
-    t["rating"] = converted_rating
-    t["conf"] = S.get(k["conf"])
-    t["reason"] = S.get(k["reason"]) or ""
-    t["comments"] = S.get(k["comments"]) or ""
-    t["visual_has"] = S.get(k["vis"])
-    t["visual_desc"] = S.get(k["visdesc"]) or ""
+
+    if k["rating"] in S:
+        t["rating"] = RATING_TO_VALUE.get(S[k["rating"]])
+    if k["conf"] in S:
+        t["conf"] = S[k["conf"]]
+    if k["vis"] in S:
+        t["visual_has"] = S[k["vis"]]
+    for field, key in (("reason", "reason"), ("comments", "comments"), ("visual_desc", "visdesc")):
+        if k[key] in S:
+            t[field] = S[k[key]] or ""
 
 def seed(i):
     """Carga en los widgets del tweet i lo que ya está guardado."""
@@ -212,7 +198,7 @@ def annotate_screen():
         mode = st.radio(tr("anotar.filter.label"), ["all", "pending", "done"],
                 format_func=lambda v: tr(f"anotar.filter.{v}"), horizontal=True, key="ann_filter", on_change=save_filter)
 
-        with st.container(height=380):
+        with st.container(height=300):
             css = []
             for i, t in enumerate(tweets):
                 finished = is_done(t)
@@ -235,9 +221,7 @@ def annotate_screen():
             out_name = f"{m.group(1)}_{person.strip()}.xlsx"
         else:
             out_name = re.sub(r"\.xlsx$", "", S.ann_name, flags=re.I) + "_anotado.xlsx"
-        st.download_button(tr("anotar.download"), data=at.export_bytes(S.ann_base, tweets), file_name=out_name,
-                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                           type="primary", use_container_width=True)
+        st.download_button(tr("anotar.download"), data=at.export_bytes(S.ann_base, export_tweets(tweets)), file_name=out_name, mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",type="primary", use_container_width=True)
         st.caption(tr("anotar.download_hint"))
         if st.button(tr("anotar.load_other"), use_container_width=True):
             reset_session()
@@ -253,34 +237,45 @@ def annotate_screen():
         tweet_box(t)
         st.write("")
         c1, c2 = st.columns(2)
-        c1.radio(tr("anotar.foreign"), ["Yes", "No"], format_func=lambda v: tr(f"common.{v.lower()}"),horizontal=True, index=None, key=k["foreign"],on_change=foreign_changed,args=(cur,))
+        c1.radio(tr("anotar.foreign"), ["Yes", "No"], format_func=lambda v: tr(f"common.{v.lower()}"),horizontal=True, index=None, key=k["foreign"])
 
-        c2.radio(tr("anotar.conf"), ["High", "Medium", "Low"], format_func=lambda v: tr(f"common.{v.lower()}"), disabled=S.get(k["foreign"]) != "Yes", horizontal=True, index=None, key=k["conf"])
+        locked = S.get(k["foreign"]) == "No"
+        off = S.get(k["foreign"]) != "Yes"
 
-        st.radio(tr("anotar.rating"), RATING_LABELS, horizontal=True, index=None, key=k["rating"], disabled=S.get(k["foreign"]) != "Yes")
-        selected = RATING_TO_VALUE.get(S.get(k["rating"]))
-        h1, h2 = st.columns([3, 1])
-        if selected is None:
-            h1.caption(tr("anotar.rating_hint_none"))
+        if locked:
+            st.info(tr("anotar.locked"))
         else:
-            h1.caption(tr("anotar.rating_hint", rating=VALUE_TO_RATING[selected], n=len(GUIDE[selected])))
-        if h2.button(tr("anotar.guide_button"), key=f"guide_{cur}"):
-            if guide_dialog is not None:
-                guide_dialog(selected)
+            c2.radio(tr("anotar.conf"), ["High", "Medium", "Low"], format_func=lambda v: tr(f"common.{v.lower()}"),
+                    disabled=off, horizontal=True, index=None, key=k["conf"])
+
+            st.radio(tr("anotar.rating"), RATING_LABELS, horizontal=True, index=None, key=k["rating"], disabled=off)
+            selected = RATING_TO_VALUE.get(S.get(k["rating"]))
+            h1, h2 = st.columns([3, 1])
+            if selected is None:
+                h1.caption(tr("anotar.rating_hint_none"))
             else:
-                S.ann_show_guide = not S.get("ann_show_guide", False)
-        if guide_dialog is None and S.get("ann_show_guide"):
-            with st.expander(tr("anotar.guide.title"), expanded=True):
-                render_guide(selected)
+                h1.caption(tr("anotar.rating_hint", rating=VALUE_TO_RATING[selected], n=len(GUIDE[selected])))
+            if h2.button(tr("anotar.guide_button"), key=f"guide_{cur}"):
+                if guide_dialog is not None:
+                    guide_dialog(selected)
+                else:
+                    S.ann_show_guide = not S.get("ann_show_guide", False)
+            if guide_dialog is None and S.get("ann_show_guide"):
+                with st.expander(tr("anotar.guide.title"), expanded=True):
+                    render_guide(selected)
 
         r1, r2 = st.columns(2)
-        r1.text_area(tr("anotar.reason"), key=k["reason"], height=100, disabled=S.get(k["foreign"]) != "Yes")
-        r2.text_area(tr("anotar.comments"), key=k["comments"], height=100, disabled=S.get(k["foreign"]) != "Yes")
+        if not locked:
+            r1.text_area(tr("anotar.reason"), key=k["reason"], height=100, disabled=off)
+        r2.text_area(tr("anotar.comments"), key=k["comments"], height=100, disabled=off and not locked)
 
-        v1, v2 = st.columns([1, 2])
-        v1.radio(tr("anotar.visual"), ["Yes", "No"], format_func=lambda v: tr(f"common.{v.lower()}"), horizontal=True, index=None, key=k["vis"],disabled=S.get(k["foreign"]) != "Yes", on_change=clear_visual_desc, args=(k["vis"],))
-
-        v2.text_input(tr("anotar.visual_desc"), key=k["visdesc"], disabled=S.get(k["vis"]) != "Yes", placeholder=tr("anotar.visual_placeholder"))
+        if not locked:
+            v1, v2 = st.columns([1, 2])
+            v1.radio(tr("anotar.visual"), ["Yes", "No"], format_func=lambda v: tr(f"common.{v.lower()}"),
+                    horizontal=True, index=None, key=k["vis"], disabled=off,
+                    on_change=clear_visual_desc, args=(k["vis"],))
+            v2.text_input(tr("anotar.visual_desc"), key=k["visdesc"], disabled=S.get(k["vis"]) != "Yes",
+                        placeholder=tr("anotar.visual_placeholder"))
 
         b1, b2 = st.columns(2)
         b1.button(tr("common.prev"), on_click=goto, args=(cur - 1,), disabled=cur == 0, use_container_width=True)

@@ -86,6 +86,7 @@ TEXTS = {
         "anotar.visual_placeholder": "Describe la foto, el vídeo o el GIF",
         "anotar.next": "Guardar y siguiente →",
         "anotar.pending": "Pendiente",
+        "anotar.locked":"No relevante: el resto de campos está oculto (se conservan si cambias a Sí)",
 
         # Pestaña Consenso
         "consenso.title": "🧮 Consenso de anotaciones",
@@ -247,6 +248,7 @@ TEXTS = {
         "anotar.visual_placeholder": "Describe the photo, video or GIF",
         "anotar.next": "Save and next →",
         "anotar.pending": "Pending",
+        "anotar.locked":"Not relevant: the remaining fields are hidden (they are kept if you switch back to Yes)",
 
         # Pestaña Consenso
         "consenso.title": "🧮 Annotation consensus",
