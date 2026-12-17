@@ -11,7 +11,7 @@
   <script type="module">
     import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@0.85.1/build/stlite.js";
 
-    const V = "27"; 
+    const V = "28"; 
 
     mount(
       {
@@ -27,6 +27,8 @@
           "views/uploader.py": { url: `./views/uploader.py?v=${V}` },
           "i18n.py": { url: `./i18n.py?v=${V}` },
           "translations.py": { url: `./translations.py?v=${V}` },
+          "manual/Manual_ES.docx": { url: "./manual/Manual_ES.docx" },
+          "manual/Manual_EN.docx": { url: "./manual/Manual_EN.docx" },
         },
       },
       document.getElementById("root"),
