@@ -1,13 +1,33 @@
 """Traducciones para todas las pestañas: selector de idioma + función tr()."""
 import streamlit as st
+from pathlib import Path
 
 from translations import DEFAULT_LANG, LANGUAGES, TEXTS
+
+MANUAL_DIR = Path(__file__).parent / "manual"
 
 BG     = {"done": "#D1F8C1FF", "pending": "#FCD3806C"}
 BORDER = {"done": "#0F5C2F", "pending": "#FCD3806C"}
 
+def manual_button():
+    path = MANUAL_DIR / tr("manual.file")
+    if path.exists():
+        st.download_button(
+            tr("manual.download"),
+            data=path.read_bytes(),
+            file_name=path.name,
+            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            icon=":material/description:",
+            use_container_width=True,
+            key="manual_download",
+        )
+    else:
+        st.caption(tr("manual.missing", name=path.name))
+
 def language_selector():
-    st.sidebar.radio("🌐", list(LANGUAGES), format_func=LANGUAGES.get, key="lang", horizontal=True)
+    with st.sidebar:
+        manual_button()
+        st.radio("🌐", list(LANGUAGES), format_func=LANGUAGES.get, key="lang", horizontal=True)
 
 
 def current_lang():

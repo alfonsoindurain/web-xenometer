@@ -203,6 +203,9 @@ TEXTS = {
         "gh.ui.test": "Probar conexión",
         "gh.ui.test_ok": "Conexión correcta con {name} (privado).",	
         "gh.log.uploaded": "Subido: {path}",
+        "manual.file": "Manual_ES.docx",
+        "manual.download": "Descargar manual",
+        "manual.missing": "No se encuentra el fichero {name}.",
     },
     "en": {
 
@@ -399,6 +402,10 @@ TEXTS = {
         "gh.ui.test": "Test connection",
         "gh.ui.test_ok": "Connected successfully to {name} (private).",
         "gh.log.uploaded": "Uploaded: {path}",
+
+        "manual.file": "Manual_EN.docx",
+        "manual.download": "Download manual",
+        "manual.missing": "File {name} not found.",
     },
 }
 
